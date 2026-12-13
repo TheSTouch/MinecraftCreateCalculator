@@ -6,7 +6,7 @@ import { diagram, LinePlan, Selection } from "./diagram";
 import { IconFactory } from "./icons";
 import { inspector } from "./inspector";
 import { settingsPanel } from "./settings";
-import { Catalog, Costs, DEFAULT_SETTINGS, plan } from "./solver";
+import { Catalog, Costs, DEFAULT_BASE, DEFAULT_SETTINGS, plan, PRESETS, presetOf, SETTINGS_VERSION } from "./solver";
 import { GameData, Settings } from "./types";
 import { amount, ctx, h, icon, nf, Target } from "./ui";
 import { DEFAULT_VERSION, isVersion, versionInfo, VERSIONS } from "./versions";
@@ -33,7 +33,11 @@ function loadSettings(v: string): Settings {
   try {
     const raw = localStorage.getItem(settingsKey(v)) ?? (v === "1.21.1" ? localStorage.getItem(LEGACY_SETTINGS_KEY) : null);
     const saved = JSON.parse(raw ?? "null");
-    if (saved && Array.isArray(saved.base)) return { ...DEFAULT_SETTINGS, ...saved };
+    if (saved && Array.isArray(saved.base)) {
+      // Settings from before the start-from presets take the new starting point once.
+      if (saved.v !== SETTINGS_VERSION) return { ...DEFAULT_SETTINGS, ...saved, base: DEFAULT_BASE, v: SETTINGS_VERSION };
+      return { ...DEFAULT_SETTINGS, ...saved };
+    }
   } catch {
     /* fall through */
   }
@@ -95,16 +99,34 @@ function writeHash() {
 
 // ---------------------------------------------------------------- outputs
 
+/** Add an output (or show it if it is already there), with its ways to make it open. */
 function addTarget(id: string) {
-  const existing = ctx.targets.find((t) => t.item === id);
-  if (existing) {
-    selected = { item: id };
-  } else {
+  if (!ctx.targets.some((t) => t.item === id)) {
     const line = Math.max(0, ...ctx.targets.map((t) => t.line)) + 1;
     ctx.targets.push({ item: id, amount: 1, line });
-    selected = null;
   }
+  selected = { item: id };
   render();
+}
+
+function startFrom(): HTMLElement {
+  const current = presetOf(ctx.settings.base);
+  return h(
+    "label",
+    { class: "start-from", title: current?.hint ?? "Your own list of raw materials (Settings)" },
+    "Start from ",
+    h(
+      "select",
+      {
+        onchange: (e: Event) => {
+          const p = PRESETS.find((x) => x.id === (e.target as HTMLSelectElement).value);
+          if (p) ctx.update((s) => (s.base = [...p.base]), true);
+        },
+      },
+      PRESETS.map((p) => h("option", { value: p.id, selected: current?.id === p.id }, p.label)),
+      !current && h("option", { value: "", selected: true, disabled: true }, "Your own raw materials"),
+    ),
+  );
 }
 
 function targetsBar(): HTMLElement {
@@ -171,6 +193,7 @@ function targetsBar(): HTMLElement {
     h(
       "div",
       { class: "bar-end" },
+      startFrom(),
       h(
         "label",
         { class: "deadline", title: "How many of each machine you need to finish in that time" },
@@ -432,6 +455,8 @@ function render() {
   const panel = selected && inspector(selected, neededIn(lines, selected.item), () => ((selected = null), render()), select);
   main.replaceChildren(targetsBar(), h("div", { class: `stage ${view}` }, stage, panel));
   document.querySelector("header.top")!.replaceWith(header());
+  // An open settings dialog shows what it just changed.
+  document.querySelector("dialog.settings-dialog[open] .settings-body")?.replaceWith(settingsPanel());
 }
 
 function rebuildBrowser() {

@@ -146,6 +146,7 @@ function stepBox(s: Step, sel: Selection | null, onSelect: (s: Selection) => voi
     timing = duration(ticks);
     if (ctx.budget) badge = m.bulk ? "1" : String(Math.max(1, Math.ceil(ticks / (ctx.budget * 1200))));
   }
+  const ways = ctx.cat.recipesFor(s.item, ctx.settings).length;
   return h(
     "div",
     { class: `node step ${sel?.item === s.item ? "selected" : ""}`, "data-node": `step:${s.item}` },
@@ -159,6 +160,7 @@ function stepBox(s: Step, sel: Selection | null, onSelect: (s: Selection) => voi
         h("b", null, m.name),
         h("small", null, `${typeLabel(s.recipe.type)}${s.recipe.seq ? ` ×${loops} loops` : ""} · ${count(s.runs, s.approx)} ${s.runs === 1 ? "run" : "runs"} · ${timing}`),
       ),
+      ways > 1 && h("span", { class: "ways", title: "Other ways to make it: click to compare" }, `${ways} ways`),
       badge && h("span", { class: "badge", title: `Machines to finish in ${ctx.budget} min` }, `×${badge}`),
     ),
     h(

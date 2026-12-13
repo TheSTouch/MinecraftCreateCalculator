@@ -884,6 +884,125 @@ footer {
   font-size: 0.75rem;
 }
 
+.tags {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+
+.tag {
+  font-size: 0.7rem;
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+
+.tag.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.tag.best {
+  background: color-mix(in srgb, var(--mc) 25%, transparent);
+  color: var(--ink);
+}
+
+.extras {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--muted);
+}
+
+.route {
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.route > small {
+  color: var(--muted);
+}
+
+.route-raw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.route-raw .find small {
+  color: #c0392b;
+}
+
+.route-raw .find i {
+  color: #c0392b;
+  font-style: normal;
+  font-size: 0.68rem;
+}
+
+.route-raw .more {
+  color: var(--muted);
+}
+
+.route-machines {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ways {
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: var(--link);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 7px;
+}
+
+.ways + .badge {
+  margin-left: 4px;
+}
+
+.start-from {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.start-from select {
+  color: var(--ink);
+  padding: 3px 6px;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.preset {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.preset small {
+  color: var(--muted);
+}
+
+.preset.on {
+  border-color: var(--select);
+  box-shadow: 0 0 0 2px var(--select);
+}
+
 /* ------------------------------------------------------------ dialogs */
 
 dialog {

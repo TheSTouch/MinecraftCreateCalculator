@@ -115,7 +115,7 @@ export function mod(id: string): string {
 export function recipeSummary(r: Recipe, item: string): string {
   const ins = r.in.map((x) => `${isFluid(x.o[0]) ? `${x.n} mB` : x.n} ${x.o.map(optionName).join(" / ")}`).join(" + ");
   const out = r.out.find((o) => o.i === item)!;
-  const made = out.x ? `~${nf.format(out.n)}` : String(out.n);
+  const made = !out.x ? String(out.n) : out.n < 1 ? `${nf.format(out.n * 100)} %` : `~${nf.format(out.n)}`;
   const loops = r.seq ? ` (${r.seq.loops} loops)` : "";
   return `${typeLabel(r.type)}${loops}: ${ins} → ${made}`;
 }

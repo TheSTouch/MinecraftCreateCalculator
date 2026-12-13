@@ -5,16 +5,21 @@ Plan a build before you start it. Find any item that Minecraft or the
 item browser (pictures, names, search), and get a **diagram** of everything it
 takes:
 
-- your **raw materials** on the left (what you generate or have in bulk:
-  cobblestone, logs, raw ores, water…),
+- your **raw materials** on the left: what you generate or have in bulk.
+  **Start from** a cobblestone generator (cobblestone, water, lava, trees,
+  andesite, simple farms: iron then comes from milled gravel, washed; quartz
+  from sand haunted into soul sand, washed; gold from red sand…), or from
+  mined ores and stones, or your own list,
 - every **machine step** as a box, with its inputs and outputs and how many
   times it runs, whole batches respected (5 sticks take 2 crafts),
 - **arrows** carrying each item from the step that makes it to the step that
   uses it, and your **outputs** on the right.
 
-Click anything in the diagram to change it: how an item is made (crafting,
-the saw, the mixer…, every recipe shown with pictures), which item fills an
-"any planks" slot, or "I have it: raw". The whole plan recalculates.
+Click anything in the diagram to see **every way to make it**, each as its
+whole route back to your raw materials (what it costs, which machines it goes
+through, what has to be found), the one needing the fewest raw materials
+marked. Pick one, change which item fills an "any planks" slot, or say "I
+have it: raw": the whole plan recalculates.
 
 Add several outputs and the diagram grows. Each output goes on its own
 **line**, or merge it into another line so they share machines (one shaft
@@ -35,9 +40,10 @@ game jar from Mojang and the Create jar from Modrinth (about 45 MB, once),
 keeps only the textures and models in IndexedDB, and draws every icon from
 the game's own model files: flat sprites for items, isometric 3D for blocks
 and machines, OBJ meshes too (crushing wheels, water wheels, the blaze
-burner). You can also pick the jars from your own game instead. About 97 % of
-craftable items get a picture; the rest (chests, beds, banners, shields,
-shulker boxes) are drawn by special code in the game and show their initials.
+burner). You can also pick the jars from your own game instead. Chests, beds
+and shulker boxes, which the game draws with code rather than a model file,
+are rebuilt from the game's box layout. The few left (banners, shields, the
+decorated pot, the conduit) show their initials.
 
 **Use it:** https://thestouch.github.io/MinecraftCreateCalculator/
 
@@ -78,10 +84,12 @@ and tag names differ between them.
 ## How it chooses
 
 Each item gets the cheapest known way to make it, where your raw materials
-cost 1 each, every processing step costs a little, and anything you did not
-list as raw but nothing makes (loot, mob drops) costs 64. So "crush horse
-armour for iron" is never the default, and an ingot-to-block-and-back loop
-never looks free. Chance outputs (crushing, washing, sequenced assembly) count
+cost 1 each, every processing step costs a little, and anything that has to
+be found (nothing makes it from your raw materials) costs more than any route
+from them. So from a cobblestone generator iron nuggets come from washed
+gravel, not from raw iron you would have to mine; "crush horse armour for
+iron" is never the default; and an ingot-to-block-and-back loop never looks
+free. Chance outputs (crushing, washing, sequenced assembly) count
 by their average. Any choice can be overridden per item.
 
 Machine timings follow Create's own code (press cycle, millstone and saw

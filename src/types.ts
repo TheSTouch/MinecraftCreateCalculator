@@ -39,6 +39,8 @@ export interface GameData {
 }
 
 export interface Settings {
+  /** format of the saved settings, see SETTINGS_VERSION */
+  v?: number;
   /** items you can already generate or have in bulk: never expanded */
   base: string[];
   /** item -> recipe id chosen to make it */

@@ -1,7 +1,7 @@
 // Settings: what counts as raw, which methods you have, shaft speed.
 
 import { TYPE_LABEL, typeLabel } from "./machines";
-import { DEFAULT_SETTINGS } from "./solver";
+import { DEFAULT_SETTINGS, PRESETS, presetOf } from "./solver";
 import { ctx, h, icon } from "./ui";
 
 /** A search box with suggestions, over any items. */
@@ -51,7 +51,19 @@ export function settingsPanel(): HTMLElement {
     "div",
     { class: "settings-body" },
     h("h3", null, "Raw materials"),
-    h("p", { class: "hint" }, "What you generate or have in bulk: the plan stops there. Everything else is broken down."),
+    h("p", { class: "hint" }, "What you generate or have in bulk: the plan stops there. Everything else is made from these, or has to be found."),
+    h(
+      "div",
+      { class: "presets" },
+      PRESETS.map((p) =>
+        h(
+          "button",
+          { class: `preset ${presetOf(settings.base)?.id === p.id ? "on" : ""}`, onclick: () => ctx.update((s) => (s.base = [...p.base]), true) },
+          h("b", null, p.label),
+          h("small", null, p.hint),
+        ),
+      ),
+    ),
     h(
       "div",
       { class: "chips" },

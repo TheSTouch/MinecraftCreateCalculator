@@ -1,51 +1,87 @@
 import { GameData, Ingredient, Recipe, Settings, ingredientKey, isFluid } from "./types";
 
-// Items that are mined or farmed rather than crafted, treated as raw until the
-// user says otherwise. Everything with no recipe at all is raw anyway.
-export const DEFAULT_BASE = [
-  "minecraft:cobblestone",
-  "minecraft:andesite",
-  "minecraft:diorite",
-  "minecraft:granite",
-  "minecraft:tuff",
-  "minecraft:deepslate",
-  "minecraft:cobbled_deepslate",
-  "minecraft:netherrack",
-  "minecraft:gravel",
-  "minecraft:sand",
-  "minecraft:red_sand",
-  "minecraft:clay_ball",
-  "minecraft:dirt",
-  "minecraft:raw_iron",
-  "minecraft:raw_gold",
-  "minecraft:raw_copper",
-  "create:raw_zinc",
-  "minecraft:redstone",
-  "minecraft:quartz",
-  "minecraft:coal",
-  "minecraft:diamond",
-  "minecraft:emerald",
-  "minecraft:lapis_lazuli",
-  "minecraft:string",
-  "minecraft:leather",
-  "minecraft:slime_ball",
-  "minecraft:sugar_cane",
-  "minecraft:wheat",
-  "minecraft:kelp",
-  "minecraft:blaze_rod",
-  "minecraft:oak_log",
-  "minecraft:spruce_log",
-  "minecraft:birch_log",
-  "minecraft:jungle_log",
-  "minecraft:acacia_log",
-  "minecraft:dark_oak_log",
-  "minecraft:mangrove_log",
-  "minecraft:cherry_log",
-  "fluid:minecraft:water",
-  "fluid:minecraft:lava",
+const LOGS = ["oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry"].map((w) => `minecraft:${w}_log`);
+
+// Where a plan starts: what you generate or have in bulk. Everything else is
+// made from these, or, when nothing makes it from them, has to be found.
+export interface Preset {
+  id: string;
+  label: string;
+  hint: string;
+  base: string[];
+}
+
+export const PRESETS: Preset[] = [
+  {
+    id: "generators",
+    label: "Cobblestone generator",
+    hint: "A cobblestone generator, water, lava, trees, andesite and simple farms. Gravel, sand and iron come from them through Create: crush, wash, smelt.",
+    base: [
+      "minecraft:cobblestone",
+      "minecraft:andesite",
+      ...LOGS,
+      "minecraft:sugar_cane",
+      "minecraft:wheat",
+      "minecraft:kelp",
+      "fluid:minecraft:water",
+      "fluid:minecraft:lava",
+    ],
+  },
+  {
+    id: "mined",
+    label: "Mined ores and stones",
+    hint: "What you dig up: raw ores, gems, stones, sand and gravel, plus mob drops and farms.",
+    base: [
+      "minecraft:cobblestone",
+      "minecraft:andesite",
+      "minecraft:diorite",
+      "minecraft:granite",
+      "minecraft:tuff",
+      "minecraft:deepslate",
+      "minecraft:cobbled_deepslate",
+      "minecraft:netherrack",
+      "minecraft:gravel",
+      "minecraft:sand",
+      "minecraft:red_sand",
+      "minecraft:clay_ball",
+      "minecraft:dirt",
+      "minecraft:raw_iron",
+      "minecraft:raw_gold",
+      "minecraft:raw_copper",
+      "create:raw_zinc",
+      "minecraft:redstone",
+      "minecraft:quartz",
+      "minecraft:coal",
+      "minecraft:diamond",
+      "minecraft:emerald",
+      "minecraft:lapis_lazuli",
+      "minecraft:string",
+      "minecraft:leather",
+      "minecraft:slime_ball",
+      "minecraft:sugar_cane",
+      "minecraft:wheat",
+      "minecraft:kelp",
+      "minecraft:blaze_rod",
+      ...LOGS,
+      "fluid:minecraft:water",
+      "fluid:minecraft:lava",
+    ],
+  },
 ];
 
+export const DEFAULT_BASE = PRESETS[0].base;
+
+/** The preset whose raw materials are exactly these, if any. */
+export function presetOf(base: string[]): Preset | undefined {
+  const have = new Set(base);
+  return PRESETS.find((p) => p.base.length === have.size && p.base.every((id) => have.has(id)));
+}
+
+/** Bumped when saved settings must take the new defaults (v2: start-from presets). */
+export const SETTINGS_VERSION = 2;
+
 export const DEFAULT_SETTINGS: Settings = {
+  v: SETTINGS_VERSION,
   base: DEFAULT_BASE,
   recipe: {},
   pick: {},
@@ -64,10 +100,11 @@ const STEP_COST: Record<string, number> = {
 const stepCost = (type: string) => STEP_COST[type] ?? 0.02;
 // Fluids are counted in mB: a bucket of a raw fluid costs as much as one raw item.
 const unitCost = (id: string) => (isFluid(id) ? 0.001 : 1);
-// Something nothing makes and you did not list as raw has to be found, looted
-// or traded for: far dearer than what you generate, so a route through it
-// ("crush horse armour for ingots") is only taken when there is no other.
-const FOUND = 64;
+// Something nothing makes from your raw materials has to be found, looted or
+// traded for. It costs more than any route from what you generate, so a
+// route through it ("crush horse armour for ingots", "smelt raw iron" when
+// you start from a cobblestone generator) is only taken when there is no other.
+const FOUND = 1e6;
 const foundCost = (id: string) => FOUND * unitCost(id);
 // Among equally good items for a slot, the oak one: the wood people use by default.
 const preferred = (id: string) => /(^|:|_)oak_/.test(id) && !id.includes("dark_oak");
@@ -239,13 +276,26 @@ export interface Plan {
 
 /** Which recipe makes `item`, honouring the user's choice when it is still allowed. */
 export function chosenRecipe(cat: Catalog, costs: Costs, settings: Settings, item: string): Recipe | undefined {
-  if (costs.isRaw(item)) return undefined;
+  if (settings.base.includes(item)) return undefined;
+  // A recipe you picked wins, even for an item that is otherwise only found.
   const id = settings.recipe[item];
   if (id) {
     const r = cat.byId.get(id);
-    if (r && !settings.disabled.includes(r.type)) return r;
+    if (r && !settings.disabled.includes(r.type) && r.out.some((o) => o.i === item)) return r;
   }
+  if (costs.isRaw(item)) return undefined;
   return costs.best.get(item);
+}
+
+/**
+ * The whole route if `item` were made with `recipe` (everything under it as
+ * currently chosen): what it comes down to, which machines it passes.
+ */
+export function routeFor(cat: Catalog, costs: Costs, settings: Settings, item: string, recipe: Recipe, amount: number) {
+  const s: Settings = { ...settings, recipe: { ...settings.recipe, [item]: recipe.id }, base: settings.base.filter((x) => x !== item) };
+  const p = plan(cat, costs, s, [{ item, amount }]);
+  const cost = p.raw.reduce((t, f) => t + f.amount * costs.costOf(f.item), 0);
+  return { plan: p, cost };
 }
 
 /** Which concrete item fills an ingredient slot. */

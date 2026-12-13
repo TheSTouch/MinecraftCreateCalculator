@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ticksPerOperation } from "./machines";
-import { Catalog, Costs, DEFAULT_SETTINGS, plan } from "./solver";
+import { Catalog, Costs, DEFAULT_SETTINGS, plan, PRESETS, routeFor } from "./solver";
 import { GameData, Settings } from "./types";
 
 const tiny: GameData = {
@@ -64,8 +64,8 @@ describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
     expect(cut.recipe.type).toBe("create:cutting");
     expect(cut.runs).toBe(11);
     expect(raw["minecraft:andesite"]).toBeGreaterThanOrEqual(11);
-    // the nuggets come from raw iron or raw zinc (alloy takes either)
-    expect(Object.keys(raw).some((k) => k === "minecraft:raw_iron" || k === "create:raw_zinc")).toBe(true);
+    // From a cobblestone generator the nuggets come from washed gravel: cobblestone, not ore.
+    expect(Object.keys(raw)).toContain("minecraft:cobblestone");
   });
 
   it("plans precision mechanisms through sequenced assembly", () => {
@@ -74,6 +74,25 @@ describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
     expect(step.recipe.type).toBe("create:sequenced_assembly");
     expect(step.runs).toBeCloseTo(12.5); // 80 % come out right
     expect(p.raw.length).toBeGreaterThan(2);
+  });
+
+  it("iron nuggets: washed gravel from a cobblestone generator, smelted raw iron when mining", () => {
+    const steps = (p: ReturnType<typeof plan>) => p.steps.map((x) => `${x.recipe.type} ${x.item}`);
+    const gen = plan(cat, costs, s, [{ item: "minecraft:iron_nugget", amount: 9 }]);
+    expect(steps(gen)).toEqual(["create:milling minecraft:gravel", "create:splashing minecraft:iron_nugget"]);
+    expect(gen.raw).toEqual([{ item: "minecraft:cobblestone", amount: 72 }]); // 12.5 % a wash
+
+    const mined = { ...s, base: PRESETS.find((p) => p.id === "mined")!.base };
+    const p = plan(cat, new Costs(cat, mined), mined, [{ item: "minecraft:iron_nugget", amount: 9 }]);
+    // raw iron, through Create's ore doubling (raw block -> crushed -> washed) when that is cheaper per nugget
+    expect(p.raw.map((f) => f.item)).toEqual(["minecraft:raw_iron"]);
+  });
+
+  it("offers every way, each as a whole route", () => {
+    const routes = cat.recipesFor("minecraft:iron_nugget", s).map((r) => routeFor(cat, costs, s, "minecraft:iron_nugget", r, 9));
+    expect(routes.length).toBeGreaterThan(5);
+    const best = routes.reduce((a, b) => (b.cost < a.cost ? b : a));
+    expect(best.plan.steps.at(-1)!.recipe.type).toBe("create:splashing");
   });
 
   it("merges outputs that share steps", () => {
