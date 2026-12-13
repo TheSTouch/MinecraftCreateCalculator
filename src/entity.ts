@@ -17,6 +17,10 @@ export interface EntityPoly {
   uv: [number, number][];
   /** the box it belongs to: boxes are painted whole, back to front */
   group: number;
+  /** when not the model's texture */
+  tex?: string;
+  /** multiply the texture by this colour (dyed banner layers) */
+  tint?: string;
 }
 
 export interface EntityModel {
@@ -78,6 +82,7 @@ let groups = 0;
 
 function build(texture: string, texSize: [number, number], parts: Part[], place: Xf): EntityModel {
   const polys: EntityPoly[] = [];
+  const tex = texture;
   for (const part of parts) {
     const [ox, oy, oz] = part.offset ?? [0, 0, 0];
     const [rx, ry, rz] = part.rotation ?? [0, 0, 0];
@@ -85,7 +90,7 @@ function build(texture: string, texSize: [number, number], parts: Part[], place:
     for (const cube of part.cubes) {
       const group = groups++;
       for (const poly of cubePolys(cube, texSize[0], texSize[1])) {
-        polys.push({ pts: poly.pts.map((p) => place(local(p))), uv: poly.uv, group });
+        polys.push({ pts: poly.pts.map((p) => place(local(p))), uv: poly.uv, group, tex });
       }
     }
   }
@@ -148,6 +153,78 @@ function shulkerBox(texture: string): EntityModel {
   );
 }
 
+// BannerRenderer, in the inventory: pole and bar from banner_base, then the
+// flag twice, banner_base under the dyed "base" pattern layer.
+function banner(color: string): EntityModel {
+  const place = chain(translate([8, 8, 8]), scale([2 / 3, -2 / 3, -2 / 3]));
+  const stand = build("minecraft:entity/banner_base", [64, 64], [
+    { cubes: [{ tex: [44, 0], from: [-1, -30, -1], size: [2, 42, 2] }] },
+    { cubes: [{ tex: [0, 42], from: [-10, -32, -1], size: [20, 2, 2] }] },
+  ], place);
+  const flagPart: Part[] = [{ cubes: [{ tex: [0, 0], from: [-10, 0, -2], size: [20, 40, 1] }], offset: [0, -32, 0] }];
+  const cloth = build("minecraft:entity/banner_base", [64, 64], flagPart, place);
+  const dye = build("minecraft:entity/banner/base", [64, 64], flagPart, place);
+  const group = cloth.polys[0].group;
+  return {
+    texture: "minecraft:entity/banner_base",
+    polys: [...stand.polys, ...cloth.polys, ...dye.polys.map((p) => ({ ...p, group, tint: DYE[color] }))],
+  };
+}
+
+// ShieldModel, drawn flipped (1, -1, -1) at the item's corner like the game.
+function shield(): EntityModel {
+  return build(
+    "minecraft:entity/shield_base_nopattern",
+    [64, 64],
+    [
+      { cubes: [{ tex: [0, 0], from: [-6, -11, -2], size: [12, 22, 1] }] },
+      { cubes: [{ tex: [26, 0], from: [-1, -3, -1], size: [2, 6, 6] }] },
+    ],
+    scale([1, -1, -1]),
+  );
+}
+
+// ConduitRenderer, inactive: just the shell, centred.
+function conduit(): EntityModel {
+  return build("minecraft:entity/conduit/base", [32, 16], [{ cubes: [{ tex: [0, 0], from: [-3, -3, -3], size: [6, 6, 6] }] }], translate([8, 8, 8]));
+}
+
+// SkullBlockRenderer on the floor: (0.5, 0, 0.5), flipped (-1, -1, 1), the head turned 180°.
+function skull(texture: string): EntityModel {
+  return build(
+    texture,
+    [64, 32],
+    [{ cubes: [{ tex: [0, 0], from: [-4, -8, -4], size: [8, 8, 8] }], rotation: [0, Math.PI, 0] }],
+    chain(translate([8, 0, 8]), scale([-1, -1, 1])),
+  );
+}
+
+// DecoratedPotRenderer, plain: the base texture for neck, top and bottom, the
+// side texture on all four sides.
+function decoratedPot(): EntityModel {
+  const base = "minecraft:entity/decorated_pot/decorated_pot_base";
+  const side = "minecraft:entity/decorated_pot/decorated_pot_side";
+  const neck = build(base, [32, 32], [
+    { cubes: [{ tex: [0, 0], from: [4, 16, 4], size: [8, 3, 8] }] },
+    { cubes: [{ tex: [0, 5], from: [5, 19, 5], size: [6, 1, 6] }] },
+  ], (p) => p);
+  const body = build(base, [32, 32], [{ cubes: [{ tex: [-14, 13], from: [1, 0, 1], size: [14, 16, 14] }] }], (p) => p);
+  // The body's four sides take the side texture (its middle 14×16), the ends
+  // the base's 14×14 squares. Built upright, so corner 0 (bottom) gets the
+  // texture's bottom row.
+  const group = body.polys[0].group;
+  const upright: [number, number][] = [[15, 16], [1, 16], [1, 0], [15, 0]];
+  const sides = body.polys.map((p, k) => (k >= 2 ? { ...p, tex: side, uv: upright, group } : p));
+  return { texture: base, polys: [...neck.polys, ...sides] };
+}
+
+// DyeColor's texture colours, for dyed banner layers.
+const DYE: Record<string, string> = {
+  white: "#f9fffe", orange: "#f9801d", magenta: "#c74ebd", light_blue: "#3ab3da", yellow: "#fed83d", lime: "#80c71f",
+  pink: "#f38baa", gray: "#474f52", light_gray: "#9d9d97", cyan: "#169c9c", purple: "#8932b8", blue: "#3c44aa",
+  brown: "#835432", green: "#5e7c16", red: "#b02e26", black: "#1d1d21",
+};
+
 const COLORS = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"];
 
 /** The entity model behind an item, if it is one of the code-drawn ones we know. */
@@ -158,8 +235,19 @@ export function entityModel(id: string): EntityModel | null {
   if (path === "trapped_chest") return chest("minecraft:entity/chest/trapped");
   if (path === "ender_chest") return chest("minecraft:entity/chest/ender");
   if (path === "shulker_box") return shulkerBox("minecraft:entity/shulker/shulker");
+  if (path === "shield") return shield();
+  if (path === "conduit") return conduit();
+  if (path === "decorated_pot") return decoratedPot();
+  if (path === "creeper_head") return skull("minecraft:entity/creeper/creeper");
+  if (path === "wither_skeleton_skull") return skull("minecraft:entity/skeleton/wither_skeleton");
+  if (path === "skeleton_skull") return skull("minecraft:entity/skeleton/skeleton");
+  if (path === "zombie_head") return skull("minecraft:entity/zombie/zombie");
   const color = COLORS.find((c) => path === `${c}_bed` || path === `${c}_shulker_box`);
   if (color && path.endsWith("_bed")) return bed(`minecraft:entity/bed/${color}`);
+  if (path.endsWith("_banner")) {
+    const c = COLORS.find((x) => path === `${x}_banner`);
+    if (c) return banner(c);
+  }
   if (color) return shulkerBox(`minecraft:entity/shulker/shulker_${color}`);
   return null;
 }

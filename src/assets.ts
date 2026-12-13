@@ -14,10 +14,18 @@ export interface AssetFiles {
 const DB_NAME = "mcc-assets";
 const STORE = "jars";
 // Bump when what is kept from a jar changes, so old caches are rebuilt.
-const FORMAT = 3;
+const FORMAT = 4;
 
-const WANTED =
-  /^assets\/(minecraft|create)\/(models\/(item|block)\/.+\.(json|obj|mtl)|textures\/(item|block|fluid|entity\/(chest|bed|shulker))\/.+\.png)$/;
+// Models, and textures for items, blocks, fluids, and the entity textures of
+// the code-drawn items (see src/entity.ts).
+const WANTED = new RegExp(
+  "^assets/(minecraft|create)/(" +
+    "models/(item|block)/.+\\.(json|obj|mtl)" +
+    "|textures/(item|block|fluid)/.+\\.png" +
+    "|textures/entity/(chest|bed|shulker|banner|conduit|decorated_pot)/.+\\.png" +
+    "|textures/entity/(banner_base|shield_base_nopattern|creeper/creeper|skeleton/(wither_)?skeleton|zombie/zombie)\\.png" +
+    ")$",
+);
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

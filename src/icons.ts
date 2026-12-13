@@ -30,8 +30,9 @@ type FaceName = "north" | "south" | "east" | "west" | "up" | "down";
 
 interface ModelJson {
   parent?: string;
-  /** "neoforge:obj" / "forge:obj": a mesh in `model` */
+  /** "neoforge:obj" / "forge:obj": a mesh in `model`; "…:composite": several `children` */
   loader?: string;
+  children?: Record<string, ModelJson>;
   model?: string;
   flip_v?: boolean;
   textures?: Record<string, string>;
@@ -125,6 +126,7 @@ export class IconFactory {
       if (!m) break;
       for (const [k, v] of Object.entries(m.textures ?? {})) if (!(k in textures)) textures[k] = v;
       if (!elements && !obj && m.elements) elements = m.elements;
+      if (!elements && !obj && m.loader?.endsWith(":composite") && m.children) elements = this.composite(m.children, textures);
       if (!elements && !obj && m.loader?.endsWith(":obj") && m.model) {
         const [ns, path] = m.model.split(":");
         obj = { path: `assets/${ns}/${path}`, flipV: !!m.flip_v };
@@ -144,7 +146,36 @@ export class IconFactory {
     };
   }
 
+  /**
+   * A composite model (NeoForge/Forge loader): several child models, each
+   * with its own textures. Flattened into one element list whose faces name
+   * their textures outright.
+   */
+  private composite(children: Record<string, ModelJson>, inherited: Record<string, string>): Element[] {
+    const out: Element[] = [];
+    for (const child of Object.values(children)) {
+      let elements = child.elements;
+      let textures: Record<string, string> = { ...inherited, ...(child.textures ?? {}) };
+      if (!elements && child.parent) {
+        const sub = this.resolve(child.parent);
+        elements = sub.elements;
+        textures = { ...sub.textures, ...textures };
+      }
+      for (const el of elements ?? []) {
+        const faces: Element["faces"] = {};
+        for (const [name, face] of Object.entries(el.faces) as [FaceName, Face][]) {
+          const ref = this.texRef(textures, face.texture);
+          if (ref) faces[name] = { ...face, texture: ref };
+        }
+        out.push({ ...el, faces });
+      }
+    }
+    return out;
+  }
+
   private texRef(textures: Record<string, string>, ref: string): string | null {
+    // The game reads a face's texture as a variable with or without the "#".
+    if (!ref.startsWith("#") && !ref.includes(":") && !ref.includes("/") && textures[ref]) ref = `#${ref}`;
     for (let i = 0; i < 10 && ref.startsWith("#"); i++) ref = textures[ref.slice(1)] ?? "";
     return ref && !ref.startsWith("#") ? ref : null;
   }
@@ -220,7 +251,7 @@ export class IconFactory {
     if (m.kind === "elements") return this.block(m);
     if (m.kind === "obj") return this.mesh(m);
     const entity = entityModel(id);
-    if (entity) return this.drawPolys(m, entity.polys.map((p) => ({ ...p, tex: entity.texture })));
+    if (entity) return this.drawPolys(m, entity.polys.map((p) => ({ ...p, tex: p.tex ?? entity.texture })));
     return null;
   }
 
@@ -237,7 +268,8 @@ export class IconFactory {
       g.drawImage(tinted, 0, 0, img.width, img.height, 0, 0, SIZE, SIZE);
       return c;
     }
-    return null;
+    // No fluid texture (milk is only ever a bucket in the game): its bucket.
+    return this.item(`${ns}:${path}_bucket`);
   }
 
   private async flat(m: Resolved): Promise<HTMLCanvasElement | null> {
@@ -320,7 +352,7 @@ export class IconFactory {
    * models): culled, shaded by facing, painted back to front, each
    * triangle mapped exactly.
    */
-  private async drawPolys(m: Resolved, polys: { pts: Vec3[]; uv: [number, number][]; tex: string; group?: number }[]): Promise<HTMLCanvasElement | null> {
+  private async drawPolys(m: Resolved, polys: { pts: Vec3[]; uv: [number, number][]; tex: string; group?: number; tint?: string }[]): Promise<HTMLCanvasElement | null> {
     const { rot, project } = this.projector(m);
     // Polygons of one box are painted together, boxes back to front: a small
     // box on a big face (a chest's latch) would lose a per-polygon sort.
@@ -344,7 +376,7 @@ export class IconFactory {
       const img = ref && (await this.image(ref));
       if (!img || !ref) continue;
       const shade = n[1] / len > 0.5 ? 1 : n[0] < 0 ? 0.8 : 0.62;
-      const tex = this.variant(img, ref, shade);
+      const tex = this.variant(img, ref, shade, poly.tint);
       const pts = poly.pts.map(project);
       const depth = pts.reduce((t, p) => t + p[2], 0) / pts.length;
       const g = poly.group !== undefined ? groupDepth.get(poly.group) : undefined;
