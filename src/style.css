@@ -66,6 +66,11 @@
   box-sizing: border-box;
 }
 
+/* An element's own display rule must not bring back what the hidden attribute hides. */
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   height: 100%;

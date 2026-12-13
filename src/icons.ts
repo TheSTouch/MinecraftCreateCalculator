@@ -7,6 +7,7 @@
 // exactly; faces are painted back to front.
 
 import { AssetFiles } from "./assets";
+import { entityModel } from "./entity";
 
 type Vec3 = [number, number, number];
 
@@ -161,7 +162,9 @@ export class IconFactory {
           if (!blob) return null;
           const bmp = await createImageBitmap(blob);
           const w = bmp.width;
-          const h = Math.min(bmp.height, w);
+          // Block and item textures stack animation frames downward: keep the first.
+          // Entity textures are laid out on any rectangle.
+          const h = path.includes("/textures/entity/") ? bmp.height : Math.min(bmp.height, w);
           const c = document.createElement("canvas");
           c.width = w;
           c.height = h;
@@ -216,6 +219,8 @@ export class IconFactory {
     if (m.kind === "generated") return this.flat(m);
     if (m.kind === "elements") return this.block(m);
     if (m.kind === "obj") return this.mesh(m);
+    const entity = entityModel(id);
+    if (entity) return this.drawPolys(m, entity.polys.map((p) => ({ ...p, tex: entity.texture })));
     return null;
   }
 
@@ -302,28 +307,55 @@ export class IconFactory {
         }
       }
     }
+    return this.drawPolys(
+      m,
+      polys
+        .filter((poly) => poly.v.length >= 3 && poly.t.every((t) => uvs[t]))
+        .map((poly) => ({ pts: poly.v.map((i) => verts[i]), uv: poly.t.map((t) => uvs[t]), tex: materials[poly.mat] ?? "#missing" })),
+    );
+  }
+
+  /**
+   * Polygons with a texture coordinate per corner (OBJ meshes, entity
+   * models): culled, shaded by facing, painted back to front, each
+   * triangle mapped exactly.
+   */
+  private async drawPolys(m: Resolved, polys: { pts: Vec3[]; uv: [number, number][]; tex: string; group?: number }[]): Promise<HTMLCanvasElement | null> {
     const { rot, project } = this.projector(m);
-    const tris: { pts: Vec3[]; uv: [number, number][]; img: HTMLCanvasElement; depth: number }[] = [];
+    // Polygons of one box are painted together, boxes back to front: a small
+    // box on a big face (a chest's latch) would lose a per-polygon sort.
+    const groupDepth = new Map<number, { sum: number; n: number }>();
     for (const poly of polys) {
-      if (poly.v.length < 3 || poly.t.some((t) => !uvs[t])) continue;
-      const a = verts[poly.v[0]], b = verts[poly.v[1]], c = verts[poly.v[2]];
+      if (poly.group === undefined) continue;
+      const g = groupDepth.get(poly.group) ?? { sum: 0, n: 0 };
+      for (const p of poly.pts) {
+        g.sum += project(p)[2];
+        g.n++;
+      }
+      groupDepth.set(poly.group, g);
+    }
+    const tris: { pts: Vec3[]; uv: [number, number][]; img: HTMLCanvasElement; depth: number; box: number }[] = [];
+    for (const poly of polys) {
+      const [a, b, c] = poly.pts;
       const n = apply(rot, cross(subtract(b, a), subtract(c, a)));
       const len = Math.hypot(...n) || 1;
       if (n[2] / len <= 1e-4) continue;
-      const ref = this.texRef(m.textures, materials[poly.mat] ?? "#missing");
+      const ref = this.texRef(m.textures, poly.tex);
       const img = ref && (await this.image(ref));
       if (!img || !ref) continue;
       const shade = n[1] / len > 0.5 ? 1 : n[0] < 0 ? 0.8 : 0.62;
       const tex = this.variant(img, ref, shade);
-      const pts = poly.v.map((i) => project(verts[i]));
+      const pts = poly.pts.map(project);
       const depth = pts.reduce((t, p) => t + p[2], 0) / pts.length;
+      const g = poly.group !== undefined ? groupDepth.get(poly.group) : undefined;
+      const box = g ? g.sum / g.n : depth;
       // fan into triangles: each one maps exactly with an affine transform
       for (let i = 1; i + 1 < pts.length; i++) {
-        tris.push({ pts: [pts[0], pts[i], pts[i + 1]], uv: [uvs[poly.t[0]], uvs[poly.t[i]], uvs[poly.t[i + 1]]], img: tex, depth });
+        tris.push({ pts: [pts[0], pts[i], pts[i + 1]], uv: [poly.uv[0], poly.uv[i], poly.uv[i + 1]], img: tex, depth, box });
       }
     }
     if (!tris.length) return null;
-    tris.sort((x, y) => x.depth - y.depth);
+    tris.sort((x, y) => x.box - y.box || x.depth - y.depth);
     const { c, g } = this.canvas();
     for (const t of tris) drawPoly(g, t.img, t.pts, t.uv, [0, 1, 2]);
     return c;
