@@ -6,10 +6,11 @@ item browser (pictures, names, search), and get a **diagram** of everything it
 takes:
 
 - your **raw materials** on the left: what you generate or have in bulk.
-  **Start from** a cobblestone generator (cobblestone, water, lava, trees,
-  andesite, simple farms: iron then comes from milled gravel, washed; quartz
-  from sand haunted into soul sand, washed; gold from red sand…), or from
-  mined ores and stones, or your own list,
+  **Start from** a cobblestone generator (cobblestone, Create's limestone and
+  scoria generators, water, lava, trees, andesite, simple farms: iron then
+  comes from milled gravel, washed; quartz from sand haunted into soul sand,
+  washed; gold from red sand or soul sand, washed; clay from washed sand…),
+  or from mined ores and stones, or your own list,
 - every **machine step** as a box, with its inputs and outputs and how many
   times it runs, whole batches respected (5 sticks take 2 crafts),
 - **arrows** carrying each item from the step that makes it to the step that
@@ -98,6 +99,23 @@ gravel, not from raw iron you would have to mine; "crush horse armour for
 iron" is never the default; and an ingot-to-block-and-back loop never looks
 free. Chance outputs (crushing, washing, sequenced assembly) count
 by their average. Any choice can be overridden per item.
+
+### What a cobblestone generator can and cannot give
+
+| Metal or mineral | From cobblestone, in Create alone |
+| --- | --- |
+| Iron | cobblestone → gravel (millstone) → washed: 12.5 % iron nugget |
+| Gold | → gravel → sand (crushed) → soul sand (haunted) → washed: 2 % nugget; or granite → red sand (millstone) → washed: 37.5 % nugget |
+| Quartz | soul sand, washed: 50 % |
+| Clay | → gravel → sand (crushed) → washed: 25 % clay ball |
+| Copper, zinc | **no**: only from ores, raw ore, or by crushing asurine / veridium / tuff, stones Create spawns in the world and no recipe makes |
+| Redstone, coal, diamond, lapis, emerald | **no**: ores only (redstone is also a bonus of washing crushed iron ore) |
+
+Create's code makes only two stones besides the vanilla ones: **limestone**
+(flowing honey meeting lava) and **scoria** (flowing chocolate meeting lava),
+both in the cobblestone-generator start. Add-ons and modpacks that make
+copper or zinc renewable (an asurine or tuff generator, for example) fit in
+by adding that stone to your raw materials: the plan then crushes it.
 
 Machine timings follow Create's own code (press cycle, millstone and saw
 timers, mixer, deployer, spout, fan processing time) for items fed one at a

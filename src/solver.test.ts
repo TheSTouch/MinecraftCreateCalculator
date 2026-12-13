@@ -88,6 +88,23 @@ describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
     expect(p.raw.map((f) => f.item)).toEqual(["minecraft:raw_iron"]);
   });
 
+  it("gold, quartz and clay come from cobblestone; copper and zinc only from what is found", () => {
+    for (const item of ["minecraft:gold_nugget", "minecraft:quartz", "minecraft:clay_ball"]) {
+      expect(plan(cat, costs, s, [{ item, amount: 9 }]).raw.map((f) => f.item)).toEqual(["minecraft:cobblestone"]);
+    }
+    // Create makes no stone that crushes into copper or zinc: asurine, veridium and tuff only spawn
+    for (const item of ["create:zinc_ingot", "minecraft:copper_ingot"]) {
+      expect(plan(cat, costs, s, [{ item, amount: 9 }]).raw.every((f) => /_ore$/.test(f.item))).toBe(true);
+    }
+    // with a source of tuff (an add-on's generator) it is crushed for both: 10 % a nugget each
+    const tuff = { ...s, base: [...s.base, "minecraft:tuff"] };
+    const tc = new Costs(cat, tuff);
+    expect(plan(cat, tc, tuff, [{ item: "create:zinc_ingot", amount: 9 }]).raw).toEqual([{ item: "minecraft:tuff", amount: 810 }]);
+    expect(plan(cat, tc, tuff, [{ item: "minecraft:copper_ingot", amount: 9 }]).raw).toEqual([{ item: "minecraft:tuff", amount: 810 }]);
+    // Create's own limestone generator (lava meeting honey) is part of the start
+    expect(plan(cat, costs, s, [{ item: "create:polished_cut_limestone", amount: 9 }]).raw).toEqual([{ item: "create:limestone", amount: 9 }]);
+  });
+
   it("offers every way, each as a whole route", () => {
     const routes = cat.recipesFor("minecraft:iron_nugget", s).map((r) => routeFor(cat, costs, s, "minecraft:iron_nugget", r, 9));
     expect(routes.length).toBeGreaterThan(5);

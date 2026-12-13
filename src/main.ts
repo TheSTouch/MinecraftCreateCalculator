@@ -6,7 +6,7 @@ import { diagram, LinePlan, Selection } from "./diagram";
 import { IconFactory } from "./icons";
 import { inspector } from "./inspector";
 import { settingsPanel } from "./settings";
-import { Catalog, Costs, DEFAULT_BASE, DEFAULT_SETTINGS, plan, PRESETS, presetOf, SETTINGS_VERSION } from "./solver";
+import { Catalog, Costs, DEFAULT_BASE, DEFAULT_SETTINGS, GENERATORS_V2, plan, PRESETS, presetOf, SETTINGS_VERSION } from "./solver";
 import { GameData, Settings } from "./types";
 import { ctx, h, icon, nf, qty, Target } from "./ui";
 import { DEFAULT_VERSION, isVersion, versionInfo, VERSIONS } from "./versions";
@@ -35,8 +35,13 @@ function loadSettings(v: string): Settings {
     const raw = localStorage.getItem(settingsKey(v)) ?? (v === "1.21.1" ? localStorage.getItem(LEGACY_SETTINGS_KEY) : null);
     const saved = JSON.parse(raw ?? "null");
     if (saved && Array.isArray(saved.base)) {
-      // Settings from before the start-from presets take the new starting point once.
-      if (saved.v !== SETTINGS_VERSION) return { ...DEFAULT_SETTINGS, ...saved, base: DEFAULT_BASE, v: SETTINGS_VERSION };
+      // Settings from before the start-from presets take the new starting point once;
+      // the old generators preset gains the limestone and scoria generators; a list of your own stays.
+      if (saved.v !== SETTINGS_VERSION) {
+        const same = (a: string[], b: string[]) => a.length === b.length && b.every((id) => a.includes(id));
+        const base = saved.v === 2 && !same(saved.base, GENERATORS_V2) ? saved.base : DEFAULT_BASE;
+        return { ...DEFAULT_SETTINGS, ...saved, base, v: SETTINGS_VERSION };
+      }
       return { ...DEFAULT_SETTINGS, ...saved };
     }
   } catch {

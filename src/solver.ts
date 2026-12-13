@@ -15,10 +15,12 @@ export const PRESETS: Preset[] = [
   {
     id: "generators",
     label: "Cobblestone generator",
-    hint: "A cobblestone generator, water, lava, trees, andesite and simple farms. Gravel, sand and iron come from them through Create: crush, wash, smelt.",
+    hint: "A cobblestone generator, Create's limestone and scoria generators (lava meeting honey or chocolate), water, lava, trees, andesite and simple farms. Gravel, sand, iron, gold, quartz and clay come from them through Create: crush, wash, haunt, smelt. Copper and zinc cannot: Create only gets them from ores and from stones that spawn in the world (asurine, veridium, tuff), so those are found.",
     base: [
       "minecraft:cobblestone",
       "minecraft:andesite",
+      "create:limestone",
+      "create:scoria",
       ...LOGS,
       "minecraft:sugar_cane",
       "minecraft:wheat",
@@ -70,6 +72,9 @@ export const PRESETS: Preset[] = [
 ];
 
 export const DEFAULT_BASE = PRESETS[0].base;
+// The generators preset before Create's limestone and scoria generators were in it
+// (settings version 2): a saved list equal to it is that preset, and moves to the new one.
+export const GENERATORS_V2 = DEFAULT_BASE.filter((id) => id !== "create:limestone" && id !== "create:scoria");
 
 /** The preset whose raw materials are exactly these, if any. */
 export function presetOf(base: string[]): Preset | undefined {
@@ -78,7 +83,7 @@ export function presetOf(base: string[]): Preset | undefined {
 }
 
 /** Bumped when saved settings must take the new defaults (v2: start-from presets). */
-export const SETTINGS_VERSION = 2;
+export const SETTINGS_VERSION = 3;
 
 export const DEFAULT_SETTINGS: Settings = {
   v: SETTINGS_VERSION,
