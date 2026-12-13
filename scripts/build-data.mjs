@@ -510,10 +510,16 @@ async function build(profile) {
   const items = {};
   for (const id of [...ids].sort()) items[id] = nameFor(id, lang);
 
+  // Storage blocks (a block of zinc, of raw iron…) are made, never found in the world.
+  const storage = [...new Set([...tags.item].filter(([name]) => /:storage_blocks\//.test(name)).flatMap(([, ids]) => ids))]
+    .filter((id) => items[id])
+    .sort();
+
   const data = {
     versions: { minecraft: profile.minecraft, create: profile.create },
     items,
     tags: tagOut,
+    storage,
     recipes,
   };
   const out = join(OUT_DIR, `${profile.minecraft}.json`);

@@ -35,6 +35,8 @@ export interface GameData {
   /** id -> English name. Fluids are "fluid:<id>" and counted in mB. */
   items: Record<string, string>;
   tags: Record<string, string[]>;
+  /** storage blocks: made, never found */
+  storage?: string[];
   recipes: Recipe[];
 }
 

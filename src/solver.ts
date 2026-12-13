@@ -105,7 +105,37 @@ const unitCost = (id: string) => (isFluid(id) ? 0.001 : 1);
 // route through it ("crush horse armour for ingots", "smelt raw iron" when
 // you start from a cobblestone generator) is only taken when there is no other.
 const FOUND = 1e6;
-const foundCost = (id: string) => FOUND * unitCost(id);
+// Loot and oddities (horse armour, exposed copper "only made from itself"):
+// dearer still than anything that occurs in the world.
+const LOOT = 64 * FOUND;
+const foundCost = (id: string) => (isNatural(id) ? FOUND : LOOT) * unitCost(id);
+// What occurs in the world: mined, gathered, grown or dropped by mobs. Only
+// these can be "found"; anything else that has a recipe is made, even when
+// it has to be made from found things (a bed from found wool, never a found
+// bed). Items nothing makes at all can always be found.
+const NATURAL_EXACT = new Set(
+  [
+    "string", "leather", "feather", "bone", "gunpowder", "slime_ball", "ender_pearl", "blaze_rod", "ghast_tear",
+    "spider_eye", "rotten_flesh", "ink_sac", "glow_ink_sac", "egg", "honeycomb", "rabbit_hide", "phantom_membrane",
+    "shulker_shell", "nautilus_shell", "prismarine_shard", "prismarine_crystals", "turtle_scute", "armadillo_scute",
+    "sand", "red_sand", "gravel", "clay", "clay_ball", "flint", "dirt", "coarse_dirt", "mud", "moss_block", "snowball",
+    "ice", "snow_block", "obsidian", "netherrack", "soul_sand", "soul_soil", "basalt", "blackstone", "end_stone",
+    "magma_block", "glowstone_dust", "glowstone", "amethyst_shard", "pointed_dripstone", "dripstone_block",
+    "cobblestone", "stone", "andesite", "diorite", "granite", "tuff", "calcite", "deepslate", "cobbled_deepslate",
+    "coal", "diamond", "emerald", "lapis_lazuli", "redstone", "quartz", "raw_iron", "raw_gold", "raw_copper",
+    "sugar_cane", "wheat", "wheat_seeds", "carrot", "potato", "beetroot", "pumpkin", "melon_slice", "cocoa_beans",
+    "bamboo", "cactus", "vine", "kelp", "apple", "sweet_berries", "glow_berries", "nether_wart", "chorus_fruit",
+    "brown_mushroom", "red_mushroom", "lily_pad", "sea_pickle", "honey_bottle", "milk_bucket",
+    "raw_zinc", "asurine", "crimsite", "limestone", "ochrum", "scoria", "scorchia", "veridium",
+  ],
+);
+const NATURAL_PATTERN = /(_ore|_log|_stem|_wool|_sapling|_leaves|_flower|_tulip)$|^(dandelion|poppy|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower|lily_of_the_valley|wither_rose|sunflower|lilac|rose_bush|peony|torchflower|pitcher_plant)$/;
+export const isNatural = (id: string) => {
+  if (isFluid(id)) return true;
+  const path = id.split(":")[1] ?? id;
+  return NATURAL_EXACT.has(path) || NATURAL_PATTERN.test(path);
+};
+
 // Among equally good items for a slot, the oak one: the wood people use by default.
 const preferred = (id: string) => /(^|:|_)oak_/.test(id) && !id.includes("dark_oak");
 
@@ -158,9 +188,11 @@ export class Costs {
   /** items that are raw only because nothing else makes them (e.g. raw iron <-> raw iron block) */
   readonly implicitBase = new Set<string>();
   private readonly base: Set<string>;
+  private readonly unfindable: Set<string>;
 
   constructor(private readonly cat: Catalog, private readonly settings: Settings) {
     this.base = new Set(settings.base);
+    this.unfindable = new Set(cat.data.storage ?? []);
     const disabled = new Set(settings.disabled);
     const recipes = cat.data.recipes.filter((r) => !disabled.has(r.type));
     this.relax(recipes);
@@ -194,8 +226,12 @@ export class Costs {
     const c = this.cost.get(item);
     if (c !== undefined) return c;
     if (this.base.has(item)) return unitCost(item);
+    // What occurs in the world can be found: a recipe only wins when it is
+    // cheaper (string is found as string, not crushed out of found horse
+    // armour). What only exists made is made, whatever it takes.
+    if (isNatural(item) && !this.unfindable.has(item)) return foundCost(item);
     const usable = (this.cat.producers.get(item) ?? []).some((k) => !this.settings.disabled.includes(this.cat.data.recipes[k].type));
-    return usable ? Infinity : foundCost(item);
+    return usable ? Infinity : LOOT * unitCost(item);
   }
 
   /** The cheapest concrete item for an ingredient (first one wins a tie). */

@@ -23,7 +23,7 @@ describe("plan on a tiny game", () => {
   const cat = new Catalog(tiny);
 
   it("rounds up to whole crafts", () => {
-    const s = settings();
+    const s = settings({ base: ["t:log"] });
     const p = plan(cat, new Costs(cat, s), s, [{ item: "t:stick", amount: 5 }]);
     // 5 sticks = 2 crafts = 4 planks = 1 log
     expect(p.raw).toEqual([{ item: "t:log", amount: 1 }]);
@@ -32,7 +32,7 @@ describe("plan on a tiny game", () => {
   });
 
   it("does not take the block-and-back loop", () => {
-    const s = settings();
+    const s = settings({ base: ["t:ore"] });
     const p = plan(cat, new Costs(cat, s), s, [{ item: "t:ingot", amount: 9 }]);
     expect(p.raw).toEqual([{ item: "t:ore", amount: 9 }]);
   });
@@ -44,7 +44,7 @@ describe("plan on a tiny game", () => {
   });
 
   it("cuts a loop the user forced", () => {
-    const s = settings({ recipe: { "t:ingot": "unblock" } });
+    const s = settings({ base: ["t:ore"], recipe: { "t:ingot": "unblock", "t:block": "block" } });
     const p = plan(cat, new Costs(cat, s), s, [{ item: "t:block", amount: 1 }]);
     expect(p.cycles).toContain("t:block");
   });
@@ -93,6 +93,13 @@ describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
     expect(routes.length).toBeGreaterThan(5);
     const best = routes.reduce((a, b) => (b.cost < a.cost ? b : a));
     expect(best.plan.steps.at(-1)!.recipe.type).toBe("create:splashing");
+  });
+
+  it("finds what nothing makes from the raw materials, instead of crushing found things for it", () => {
+    const p = plan(cat, costs, s, [{ item: "minecraft:string", amount: 4 }]);
+    // crushing found wool gives 2.5 string; crushing found horse armour gives 0.5
+    expect(p.raw.map((f) => f.item)).not.toContain("minecraft:diamond_horse_armor");
+    expect(p.raw.every((f) => !/horse_armor/.test(f.item))).toBe(true);
   });
 
   it("merges outputs that share steps", () => {

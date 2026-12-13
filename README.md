@@ -84,9 +84,11 @@ and tag names differ between them.
 ## How it chooses
 
 Each item gets the cheapest known way to make it, where your raw materials
-cost 1 each, every processing step costs a little, and anything that has to
-be found (nothing makes it from your raw materials) costs more than any route
-from them. So from a cobblestone generator iron nuggets come from washed
+cost 1 each, every processing step costs a little, and what has to be found
+costs more than any route from your raw materials. Only what occurs in the
+world can be found (ores, stones, sand, logs, wool, mob drops…): a bed is
+made from found wool, never found itself; storage blocks are never found;
+loot (horse armour) and oddities cost more still. So from a cobblestone generator iron nuggets come from washed
 gravel, not from raw iron you would have to mine; "crush horse armour for
 iron" is never the default; and an ingot-to-block-and-back loop never looks
 free. Chance outputs (crushing, washing, sequenced assembly) count
