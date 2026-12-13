@@ -327,9 +327,9 @@ export function chosenRecipe(cat: Catalog, costs: Costs, settings: Settings, ite
  * The whole route if `item` were made with `recipe` (everything under it as
  * currently chosen): what it comes down to, which machines it passes.
  */
-export function routeFor(cat: Catalog, costs: Costs, settings: Settings, item: string, recipe: Recipe, amount: number) {
+export function routeFor(cat: Catalog, costs: Costs, settings: Settings, item: string, recipe: Recipe, amount: number, steady = false) {
   const s: Settings = { ...settings, recipe: { ...settings.recipe, [item]: recipe.id }, base: settings.base.filter((x) => x !== item) };
-  const p = plan(cat, costs, s, [{ item, amount }]);
+  const p = plan(cat, costs, s, [{ item, amount }], steady);
   const cost = p.raw.reduce((t, f) => t + f.amount * costs.costOf(f.item), 0);
   return { plan: p, cost };
 }
@@ -345,8 +345,12 @@ export function outputOf(r: Recipe, item: string) {
   return r.out.find((o) => o.i === item)!;
 }
 
-/** Plan several outputs together: they share every intermediate step. */
-export function plan(cat: Catalog, costs: Costs, settings: Settings, targets: Flow[]): Plan {
+/**
+ * Plan several outputs together: they share every intermediate step.
+ * `steady`: the amounts are rates (per hour), so steps run fractionally
+ * instead of in whole batches.
+ */
+export function plan(cat: Catalog, costs: Costs, settings: Settings, targets: Flow[], steady = false): Plan {
   // 1. Walk the chosen recipes from the target down, in depth-first post-order,
   //    so every item comes after everything that consumes it once reversed.
   const order: string[] = [];
@@ -394,7 +398,7 @@ export function plan(cat: Catalog, costs: Costs, settings: Settings, targets: Fl
     }
     const out = outputOf(r, item);
     const approx = !!out.x;
-    const runs = approx ? need / out.n : Math.ceil(need / out.n - 1e-9);
+    const runs = approx || steady ? need / out.n : Math.ceil(need / out.n - 1e-9);
     const made = runs * out.n;
     if (made - need > 1e-9) add(left, item, made - need);
     for (const o of r.out) if (o.i !== item) add(left, o.i, runs * o.n);

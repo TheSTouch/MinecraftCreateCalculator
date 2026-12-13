@@ -6,10 +6,10 @@
 // Click any item, in a box or on its own, to change how it is made.
 
 import dagre from "@dagrejs/dagre";
-import { machineFor, machineIcon, ticksPerOperation, typeLabel } from "./machines";
+import { machineFor, machineIcon, stepLoad, typeLabel } from "./machines";
 import { Plan, Step } from "./solver";
 import { Ingredient } from "./types";
-import { amount, count, ctx, duration, h, icon, stacks } from "./ui";
+import { amount, count, ctx, duration, h, icon, nf, periodTicks, qty, stacks } from "./ui";
 
 export interface Selection {
   item: string;
@@ -128,7 +128,7 @@ function itemRow(item: string, n: number, approx: boolean, cls: string, sel: Sel
       },
     },
     icon(item, 24),
-    h("span", { class: "amt" }, amount(item, n, approx)),
+    h("span", { class: "amt" }, qty(item, n, approx)),
     h("span", { class: "nm" }, ctx.cat.name(item)),
     slot && ctx.cat.choices(slot).length > 1 ? h("span", { class: "alt", title: "Other items fit this slot" }, "⇄") : null,
   );
@@ -136,17 +136,13 @@ function itemRow(item: string, n: number, approx: boolean, cls: string, sel: Sel
 
 function stepBox(s: Step, sel: Selection | null, onSelect: (s: Selection) => void): HTMLElement {
   const m = machineFor(s.recipe);
-  const tpo = ticksPerOperation(s.recipe, ctx.settings.rpm);
   const loops = s.recipe.seq?.loops ?? 1;
-  const ops = s.runs * loops;
-  let badge: string | null = null;
-  let timing = "by hand";
-  if (tpo !== null) {
-    const ticks = (m.bulk ? Math.ceil(ops / 16) : ops) * tpo;
-    timing = duration(ticks);
-    if (ctx.budget) badge = m.bulk ? "1" : String(Math.max(1, Math.ceil(ticks / (ctx.budget * 1200))));
-  }
+  const load = stepLoad(s.recipe, s.runs, ctx.settings.rpm, periodTicks());
+  const per = ctx.rate ? "/h" : "";
+  // One machine's time for a one-off order; how many machines, how busy, when there is a period.
+  const timing = load.ticks === null ? "by hand" : load.count === null ? `${duration(load.ticks)} on one` : `${Math.round((load.busy ?? 0) * 100)} % busy`;
   const ways = ctx.cat.recipesFor(s.item, ctx.settings).length;
+  const spare = s.made - s.needed;
   return h(
     "div",
     { class: `node step ${sel?.item === s.item ? "selected" : ""}`, "data-node": `step:${s.item}` },
@@ -158,10 +154,21 @@ function stepBox(s: Step, sel: Selection | null, onSelect: (s: Selection) => voi
         "div",
         { class: "head-text" },
         h("b", null, m.name),
-        h("small", null, `${typeLabel(s.recipe.type)}${s.recipe.seq ? ` ×${loops} loops` : ""} · ${count(s.runs, s.approx)} ${s.runs === 1 ? "run" : "runs"} · ${timing}`),
+        h("small", null, `${typeLabel(s.recipe.type)}${s.recipe.seq ? ` ×${loops} loops` : ""} · ${ctx.rate ? nf.format(s.runs) : count(s.runs, s.approx)} ${s.runs === 1 ? "run" : "runs"}${per} · ${timing}`),
       ),
       ways > 1 && h("span", { class: "ways", title: "Other ways to make it: click to compare" }, `${ways} ways`),
-      badge && h("span", { class: "badge", title: `Machines to finish in ${ctx.budget} min` }, `×${badge}`),
+      load.count !== null &&
+        h(
+          "span",
+          { class: "badge", title: ctx.rate ? `${m.name}s to keep up ${qty(s.item, s.needed)} at ${ctx.settings.rpm} RPM` : `${m.name}s to finish in ${ctx.budget} min` },
+          `×${load.count}`,
+        ),
+    ),
+    h(
+      "div",
+      { class: "node-need" },
+      h("span", null, "Needs ", h("b", null, qty(s.item, s.needed, s.approx))),
+      h("span", null, "makes ", h("b", null, qty(s.item, s.made, s.approx)), spare > 1e-6 && !ctx.rate ? h("small", null, ` (${amount(s.item, spare)} spare)`) : null),
     ),
     h(
       "div",
@@ -196,7 +203,7 @@ function rawBox(item: string, n: number, sel: Selection | null, onSelect: (s: Se
       onclick: () => onSelect({ item }),
     },
     icon(item, 36),
-    h("div", null, h("b", null, amount(item, n)), st && h("small", { class: "st" }, ` (${st})`), h("div", { class: "nm" }, ctx.cat.name(item)), h("small", null, why)),
+    h("div", null, h("b", null, qty(item, n)), st && !ctx.rate && h("small", { class: "st" }, ` (${st})`), h("div", { class: "nm" }, ctx.cat.name(item)), h("small", null, why)),
   );
 }
 
@@ -205,7 +212,7 @@ function outBox(item: string, n: number, sel: Selection | null, onSelect: (s: Se
     "div",
     { class: `node output ${sel?.item === item ? "selected" : ""}`, "data-node": `out:${item}`, onclick: () => onSelect({ item }) },
     icon(item, 48),
-    h("div", null, h("small", null, "Output"), h("b", null, `${amount(item, n)} × ${ctx.cat.name(item)}`)),
+    h("div", null, h("small", null, "Output"), h("b", null, `${qty(item, n)} ${ctx.cat.name(item)}`)),
   );
 }
 

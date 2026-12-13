@@ -7,7 +7,7 @@ import { Selection } from "./diagram";
 import { machineFor, machineIcon, typeLabel } from "./machines";
 import { chosenRecipe, routeFor } from "./solver";
 import { ingredientKey, isFluid, Recipe } from "./types";
-import { amount, ctx, h, icon, mod, nf } from "./ui";
+import { ctx, h, icon, mod, nf, qty } from "./ui";
 
 type Route = ReturnType<typeof routeFor>;
 
@@ -29,7 +29,7 @@ function routeSummary(route: Route, n: number) {
   return h(
     "div",
     { class: "route" },
-    h("small", null, `For ${amount(route.plan.targets[0].item, n)}, from your raw materials:`),
+    h("small", null, `For ${qty(route.plan.targets[0].item, n)}, from your raw materials:`),
     h(
       "div",
       { class: "route-raw" },
@@ -39,7 +39,7 @@ function routeSummary(route: Route, n: number) {
           "span",
           { class: `ing ${found ? "find" : ""}`, title: `${ctx.cat.name(f.item)}${found ? ": not in your raw materials, has to be found" : ""}` },
           icon(f.item, 22),
-          h("small", null, amount(f.item, f.amount)),
+          h("small", null, qty(f.item, f.amount)),
           found ? h("i", null, "find") : null,
         );
       }),
@@ -135,7 +135,7 @@ export function inspector(sel: Selection, needed: number, close: () => void, sel
 
   // Every way to make it, as a whole route, cheapest first.
   const n = Math.max(1, needed);
-  const routes = recipes.map((r) => ({ r, route: routeFor(cat, costs, settings, item, r, n) })).sort((a, b) => a.route.cost - b.route.cost);
+  const routes = recipes.map((r) => ({ r, route: routeFor(cat, costs, settings, item, r, n, ctx.rate) })).sort((a, b) => a.route.cost - b.route.cost);
   const best = routes[0]?.route.cost;
 
   const howPart = h(
@@ -181,7 +181,7 @@ export function inspector(sel: Selection, needed: number, close: () => void, sel
         null,
         h("h2", null, cat.name(item)),
         h("small", null, `${mod(item)} · ${item}`),
-        needed > 0 && h("div", { class: "need" }, `This plan uses ${amount(item, needed)}`),
+        needed > 0 && h("div", { class: "need" }, `This plan uses ${qty(item, needed)}`),
       ),
     ),
     slotPart,

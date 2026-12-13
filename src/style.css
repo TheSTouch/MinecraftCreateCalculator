@@ -460,6 +460,13 @@ footer {
   line-height: 1;
 }
 
+.target-controls .unit {
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-left: -2px;
+}
+
 .bar-end {
   margin-left: auto;
   display: flex;
@@ -643,6 +650,21 @@ footer {
   border-radius: 999px;
   padding: 1px 8px;
   font-weight: 700;
+}
+
+.node-need {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.node-need b {
+  color: var(--ink);
 }
 
 .node-body {

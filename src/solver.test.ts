@@ -102,6 +102,15 @@ describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
     expect(p.raw.every((f) => !/horse_armor/.test(f.item))).toBe(true);
   });
 
+  it("plans rates without rounding to whole batches", () => {
+    // 5 sticks an hour: 1.25 crafts an hour, 2.5 planks, 0.625 logs
+    const p = plan(cat, costs, s, [{ item: "minecraft:stick", amount: 5 }], true);
+    const sticks = p.steps.find((x) => x.item === "minecraft:stick")!;
+    expect(sticks.runs).toBeCloseTo(1.25);
+    expect(sticks.made).toBeCloseTo(5);
+    expect(p.leftovers.find((f) => f.item === "minecraft:stick")).toBeUndefined();
+  });
+
   it("merges outputs that share steps", () => {
     const one = plan(cat, costs, s, [{ item: "create:cogwheel", amount: 8 }]);
     const both = plan(cat, costs, s, [{ item: "create:cogwheel", amount: 8 }, { item: "create:large_cogwheel", amount: 8 }]);

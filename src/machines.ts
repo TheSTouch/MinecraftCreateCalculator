@@ -115,6 +115,35 @@ export function assemblySteps(r: Recipe): Recipe[] {
 
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
 
+export interface StepLoad {
+  /** machine time the step's runs take on one machine, in ticks; null when by hand */
+  ticks: number | null;
+  /** machines needed to fit that into `period` ticks */
+  count: number | null;
+  /** how busy those machines are, 0..1 */
+  busy: number | null;
+}
+
+/**
+ * How much machine time a step needs, and how many machines that is when it
+ * has `period` ticks to do it in (an hour for a rate, the deadline for an
+ * order). Fans process everything in their stream at once: one per line.
+ */
+export function stepLoad(r: Recipe, runs: number, rpm: number, period: number | null): StepLoad {
+  // An assembly line runs at the pace of its slowest step.
+  const tpos = r.seq ? r.seq.steps.map((type) => ticksPerOperation({ ...r, type, seq: undefined }, rpm)) : [ticksPerOperation(r, rpm)];
+  const known = tpos.filter((t): t is number => t !== null);
+  if (!known.length) return { ticks: null, count: null, busy: null };
+  const tpo = Math.max(...known);
+  const ops = runs * (r.seq?.loops ?? 1);
+  const m = machineFor(r);
+  const ticks = (m.bulk ? Math.ceil(ops / 16) : ops) * tpo;
+  if (!period) return { ticks, count: null, busy: null };
+  if (m.bulk) return { ticks, count: 1, busy: Math.min(1, ticks / period) };
+  const count = Math.max(1, Math.ceil(ticks / period - 1e-9));
+  return { ticks, count, busy: ticks / (count * period) };
+}
+
 /**
  * Ticks one machine takes for one operation at `rpm`, or null when it is
  * crafted by hand / not modelled. 20 ticks = 1 second.

@@ -5,11 +5,11 @@ import { LinePlan } from "./diagram";
 import { assemblySteps, Machine, machineFor, ticksPerOperation, typeLabel } from "./machines";
 import { Plan } from "./solver";
 import { Ingredient, ingredientKey, Recipe } from "./types";
-import { amount, count, ctx, duration, h, itemLabel, nf, optionName, recipeSummary, stacks } from "./ui";
+import { count, ctx, duration, h, itemLabel, nf, optionName, periodTicks, qty as shown, recipeSummary, stacks } from "./ui";
 
 function qty(item: string, n: number, approx = false) {
-  const st = stacks(item, n);
-  return h("span", { class: "num" }, amount(item, n, approx), st && h("small", null, ` (${st})`));
+  const st = !ctx.rate && stacks(item, n);
+  return h("span", { class: "num" }, shown(item, n, approx), st && h("small", null, ` (${st})`));
 }
 
 function rawCard(p: Plan) {
@@ -92,8 +92,7 @@ function machinesCard(p: Plan) {
       for (const step of assemblySteps(s.recipe)) add(step, s.runs * s.recipe.seq.loops, s.item, per.get(step.type));
     } else add(s.recipe, s.runs, s.item);
   }
-  const budget = ctx.budget;
-  const budgetTicks = budget * 60 * 20;
+  const period = periodTicks();
   return h(
     "section",
     { class: "card" },
@@ -102,24 +101,39 @@ function machinesCard(p: Plan) {
       "p",
       { class: "hint" },
       `Times at ${ctx.settings.rpm} RPM, items fed one at a time, from Create's own code. Belts and hand-offs are not counted.`,
-      budget ? ` Machine counts are for finishing in ${nf.format(budget)} min.` : " Set “Done within” to get how many of each.",
+      ctx.rate
+        ? " Machine counts keep up the rates per hour."
+        : ctx.budget
+          ? ` Machine counts are for finishing in ${nf.format(ctx.budget)} min.`
+          : " Set “Done within”, or plan per hour, to get how many of each.",
     ),
     h(
       "table",
       { class: "machines" },
-      h("thead", null, h("tr", null, h("th", null, "Machine"), h("th", { class: "num" }, "Operations"), h("th", { class: "num" }, "On one machine"), budget ? h("th", { class: "num" }, "You need") : null)),
+      h(
+        "thead",
+        null,
+        h(
+          "tr",
+          null,
+          h("th", null, "Machine"),
+          h("th", { class: "num" }, ctx.rate ? "Operations/h" : "Operations"),
+          h("th", { class: "num" }, ctx.rate ? "Machine time/h" : "On one machine"),
+          period ? h("th", { class: "num" }, "You need") : null,
+        ),
+      ),
       h(
         "tbody",
         null,
         [...rows.values()].map((r) => {
-          const need = r.ticks === null ? "—" : r.machine.bulk ? "1 fan" : `${Math.max(r.min, Math.ceil(r.ticks / Math.max(budgetTicks, 1)))}`;
+          const need = r.ticks === null || !period ? "—" : r.machine.bulk ? "1 fan" : `${Math.max(r.min, Math.ceil(r.ticks / period - 1e-9))}`;
           return h(
             "tr",
             null,
             h("td", null, h("b", null, r.machine.name), r.machine.note && h("small", { class: "why" }, r.machine.note), h("small", { class: "for" }, [...r.items].map((i) => ctx.cat.name(i)).join(", "))),
-            h("td", { class: "num" }, count(r.ops, r.ops % 1 !== 0)),
+            h("td", { class: "num" }, ctx.rate ? nf.format(r.ops) : count(r.ops, r.ops % 1 !== 0)),
             h("td", { class: "num" }, r.ticks === null ? "by hand" : duration(r.ticks)),
-            budget ? h("td", { class: "num strong" }, need) : null,
+            period ? h("td", { class: "num strong" }, need) : null,
           );
         }),
       ),
@@ -168,9 +182,9 @@ function stepsCard(p: Plan) {
           h(
             "div",
             { class: "step-head" },
-            h("span", { class: "num" }, amount(s.item, s.made, s.approx)),
+            h("span", { class: "num" }, shown(s.item, s.made, s.approx)),
             itemLabel(s.item),
-            h("span", { class: "runs" }, `${count(s.runs, s.approx)} × ${typeLabel(s.recipe.type)}`, " · ", machineFor(s.recipe).name),
+            h("span", { class: "runs" }, `${ctx.rate ? `${nf.format(s.runs)}/h` : count(s.runs, s.approx)} × ${typeLabel(s.recipe.type)}`, " · ", machineFor(s.recipe).name),
           ),
           h("div", { class: "step-body" }, recipeSelect(s.item, s.recipe)),
           h(
@@ -178,7 +192,7 @@ function stepsCard(p: Plan) {
             { class: "inputs" },
             s.recipe.in.map((ing, k) => {
               const flow = s.inputs[k];
-              return h("li", null, h("span", { class: "num" }, amount(flow.item, flow.amount, s.approx)), itemLabel(flow.item), pickSelect(ing, flow.item));
+              return h("li", null, h("span", { class: "num" }, shown(flow.item, flow.amount, s.approx)), itemLabel(flow.item), pickSelect(ing, flow.item));
             }),
             s.recipe.tool && h("li", { class: "tool" }, "held, not used up: ", s.recipe.tool.map(optionName).join(" / ")),
           ),

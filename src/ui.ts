@@ -20,6 +20,8 @@ export interface Ctx {
   targets: Target[];
   /** minutes the order should be done in; 0 = no deadline */
   budget: number;
+  /** amounts are per hour: a steady production line, not a one-off order */
+  rate: boolean;
   icons: IconFactory | null;
   /** change the settings and redraw; `recost` when what is raw or allowed changed */
   update: (change: (s: Settings) => void, recost?: boolean) => void;
@@ -72,6 +74,23 @@ export function amount(item: string, n: number, approx = false): string {
   const c = whole ? Math.round(n) : roundUp(n);
   const prefix = whole && !approx ? "" : "~";
   return `${prefix}${c.toLocaleString("en")}`;
+}
+
+/**
+ * An amount as the plan shows it: a count for a one-off order ("~12"), a
+ * rate in per-hour mode ("2.5/h", "128/h").
+ */
+export function qty(item: string, n: number, approx = false): string {
+  if (!ctx.rate) return amount(item, n, approx);
+  if (isFluid(item)) return `${Math.round(n).toLocaleString("en")} mB/h`;
+  const shown = n >= 10 ? Math.round(n).toLocaleString("en") : nf.format(n);
+  return `${n > 0 && shown === "0" ? "<0.1" : shown}/h`;
+}
+
+/** Ticks the plan has to make its amounts in: an hour per hour, or the deadline. */
+export function periodTicks(): number | null {
+  if (ctx.rate) return 72000;
+  return ctx.budget ? ctx.budget * 1200 : null;
 }
 
 /** "(1 st + 8)" for amounts of a stack or more */

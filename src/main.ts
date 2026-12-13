@@ -8,7 +8,7 @@ import { inspector } from "./inspector";
 import { settingsPanel } from "./settings";
 import { Catalog, Costs, DEFAULT_BASE, DEFAULT_SETTINGS, plan, PRESETS, presetOf, SETTINGS_VERSION } from "./solver";
 import { GameData, Settings } from "./types";
-import { amount, ctx, h, icon, nf, Target } from "./ui";
+import { ctx, h, icon, nf, qty, Target } from "./ui";
 import { DEFAULT_VERSION, isVersion, versionInfo, VERSIONS } from "./versions";
 
 // ---------------------------------------------------------------- state
@@ -27,6 +27,7 @@ let pictures: { state: "none" | "loading" | "ready" | "error"; text?: string } =
 
 ctx.targets = [];
 ctx.budget = 0;
+ctx.rate = false;
 ctx.icons = null;
 
 function loadSettings(v: string): Settings {
@@ -85,6 +86,7 @@ function readHash() {
   normaliseLines();
   const t = Number(p.get("min"));
   ctx.budget = t > 0 ? t : 0;
+  ctx.rate = p.get("per") === "h";
   view = p.get("view") === "lists" ? "lists" : "diagram";
 }
 
@@ -93,6 +95,7 @@ function writeHash() {
   p.set("v", ctx.version);
   if (ctx.targets.length) p.set("t", ctx.targets.map((t) => `${t.item}~${t.amount}~${t.line}`).join(","));
   if (ctx.budget) p.set("min", String(ctx.budget));
+  if (ctx.rate) p.set("per", "h");
   if (view !== "diagram") p.set("view", view);
   history.replaceState(null, "", `#${p}`);
 }
@@ -149,14 +152,17 @@ function targetsBar(): HTMLElement {
                 { class: "target-controls" },
                 h("input", {
                   type: "number",
-                  min: 1,
+                  min: ctx.rate ? 0.1 : 1,
+                  step: ctx.rate ? "any" : 1,
                   value: t.amount,
-                  "aria-label": `How many ${ctx.cat.name(t.item)}`,
+                  "aria-label": ctx.rate ? `${ctx.cat.name(t.item)} per hour` : `How many ${ctx.cat.name(t.item)}`,
                   onchange: (e: Event) => {
-                    t.amount = Math.max(1, Math.floor(Number((e.target as HTMLInputElement).value) || 1));
+                    const v = Number((e.target as HTMLInputElement).value) || 1;
+                    t.amount = ctx.rate ? Math.max(0.1, v) : Math.max(1, Math.floor(v));
                     render();
                   },
                 }),
+                ctx.rate && h("span", { class: "unit" }, "/h"),
                 h(
                   "select",
                   {
@@ -194,6 +200,29 @@ function targetsBar(): HTMLElement {
       "div",
       { class: "bar-end" },
       startFrom(),
+      h(
+        "div",
+        { class: "tabs mode", role: "radiogroup", title: "Plan a one-off amount, or a steady production per hour" },
+        ([
+          [false, "Total"],
+          [true, "Per hour"],
+        ] as const).map(([rate, label]) =>
+          h(
+            "button",
+            {
+              class: ctx.rate === rate ? "on" : "",
+              role: "radio",
+              "aria-checked": ctx.rate === rate,
+              onclick: () => {
+                ctx.rate = rate;
+                render();
+              },
+            },
+            label,
+          ),
+        ),
+      ),
+      !ctx.rate &&
       h(
         "label",
         { class: "deadline", title: "How many of each machine you need to finish in that time" },
@@ -423,8 +452,8 @@ function linePlans(): LinePlan[] {
     const targets = ctx.targets.filter((t) => t.line === line);
     return {
       line,
-      title: `Line ${line}: ${targets.map((t) => `${amount(t.item, t.amount)} × ${ctx.cat.name(t.item)}`).join(" + ")}`,
-      plan: plan(ctx.cat, ctx.costs, ctx.settings, targets.map((t) => ({ item: t.item, amount: t.amount }))),
+      title: `Line ${line}: ${targets.map((t) => `${qty(t.item, t.amount)} ${ctx.cat.name(t.item)}`).join(" + ")}`,
+      plan: plan(ctx.cat, ctx.costs, ctx.settings, targets.map((t) => ({ item: t.item, amount: t.amount })), ctx.rate),
     };
   });
 }

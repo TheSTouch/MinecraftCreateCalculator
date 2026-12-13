@@ -25,8 +25,12 @@ Add several outputs and the diagram grows. Each output goes on its own
 **line**, or merge it into another line so they share machines (one shaft
 saw feeding both the cogwheels and the precision mechanisms).
 
-Set a time ("done within 5 min") and every box says how many of that machine
-you need, from Create's own machine timings at your shaft speed. A **Lists**
+Plan a one-off **Total**, or switch to **Per hour** for a steady production
+line: give each output a rate (several outputs, merged or on their own
+lines), and every box shows what it needs and makes per hour, how many of
+its machine keep up that rate, and how busy they are, from Create's own
+machine timings at your shaft speed. For a one-off total, set a time ("done
+within 5 min") to get the same machine counts. A **Lists**
 tab gives the same plan as tables: raw totals, machines, steps, left-overs.
 
 Settings stay in your browser; the address bar holds the whole plan, so a
@@ -41,9 +45,10 @@ keeps only the textures and models in IndexedDB, and draws every icon from
 the game's own model files: flat sprites for items, isometric 3D for blocks
 and machines, OBJ meshes too (crushing wheels, water wheels, the blaze
 burner). You can also pick the jars from your own game instead. Chests, beds
-and shulker boxes, which the game draws with code rather than a model file,
-are rebuilt from the game's box layout. The few left (banners, shields, the
-decorated pot, the conduit) show their initials.
+and shulker boxes, banners, the shield, mob heads, the decorated pot and the
+conduit, which the game draws with code rather than a model file, are rebuilt
+from the game's box layout; Create's composite models (display link, nixie
+tube, stock link) are flattened. Every item in both versions has a picture.
 
 **Use it:** https://thestouch.github.io/MinecraftCreateCalculator/
 
