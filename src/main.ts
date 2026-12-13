@@ -201,6 +201,24 @@ function targetsBar(): HTMLElement {
           ),
         )
       : h("p", { class: "hint" }, "Pick an item on the left to start a plan."),
+    ctx.targets.length > 1 &&
+      h(
+        "button",
+        {
+          class: "chip merge-all",
+          title:
+            lines.length > 1
+              ? "Plan every output on one line: shared steps run once, and one output's by-products feed the others"
+              : "Give every output its own line",
+          onclick: () => {
+            const merge = lines.length > 1;
+            ctx.targets.forEach((t, i) => (t.line = merge ? 1 : i + 1));
+            normaliseLines();
+            render();
+          },
+        },
+        lines.length > 1 ? "Merge all" : "Split all",
+      ),
     h(
       "div",
       { class: "bar-end" },

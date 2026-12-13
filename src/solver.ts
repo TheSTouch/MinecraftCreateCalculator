@@ -309,8 +309,10 @@ export interface Plan {
   raw: Flow[];
   /** raw from cheapest-first to the target last */
   steps: Step[];
-  /** extra items you end up with: batch overflow, by-products */
+  /** extra items you end up with: batch overflow, by-products nothing uses */
   leftovers: Flow[];
+  /** by-products of some steps used by others (or as an output), and which steps give them */
+  reused: (Flow & { from: string[] })[];
   /** items whose loop had to be cut (the chosen recipes made them from themselves) */
   cycles: string[];
 }
@@ -360,7 +362,7 @@ export function plan(cat: Catalog, costs: Costs, settings: Settings, targets: Fl
   //    so every item comes after everything that consumes it once reversed.
   const order: string[] = [];
   const state = new Map<string, "open" | "done">();
-  const edges = new Map<string, { item: string; n: number; cut: boolean }[]>();
+  const edges: Edges = new Map();
   const cycles = new Set<string>();
   const visit = (item: string) => {
     state.set(item, "open");
@@ -386,16 +388,65 @@ export function plan(cat: Catalog, costs: Costs, settings: Settings, targets: Fl
   for (const t of targets) if (!state.has(t.item)) visit(t.item);
   order.reverse();
 
-  // 2. Push the demand down in that order.
+  // 2. Push the demand down in that order. What another step gives as a
+  //    by-product (flint from washing gravel, cobblestone from crushing ore)
+  //    is used before anything is made or taken raw for it: a merged line
+  //    branches from wherever the item already comes out. Using by-products
+  //    only ever lowers what the steps make, so their by-products too; the
+  //    pool starts at all of them and shrinks to what the plan really gives.
+  let pool = new Map<string, number>();
+  let pass = push(cat, costs, settings, targets, steady, order, edges, pool);
+  for (let k = 0; k < 100; k++) {
+    const next = new Map<string, number>();
+    for (const [item, have] of pass.given) {
+      const v = k === 0 ? have : Math.min(have, pool.get(item) ?? 0);
+      if (v > 1e-9) next.set(item, v);
+    }
+    const same = next.size === pool.size && [...next].every(([i, v]) => Math.abs((pool.get(i) ?? 0) - v) < 1e-9);
+    if (same) break;
+    pool = next;
+    pass = push(cat, costs, settings, targets, steady, order, edges, pool);
+  }
+  const { raw, left, steps, used } = pass;
+  for (const [item, n] of used) left.set(item, (left.get(item) ?? 0) - n);
+
+  const sorted = (m: Map<string, number>) =>
+    [...m].map(([item, amount]) => ({ item, amount })).sort((a, b) => b.amount - a.amount || a.item.localeCompare(b.item));
+  const reused = [...used]
+    .filter(([, n]) => n > 1e-9)
+    .map(([item, amount]) => ({ item, amount, from: steps.filter((x) => x.outputs.slice(1).some((o) => o.item === item)).map((x) => x.item) }))
+    .sort((a, b) => b.amount - a.amount || a.item.localeCompare(b.item));
+  return {
+    targets,
+    raw: sorted(raw),
+    steps: steps.reverse(),
+    leftovers: sorted(left).filter((f) => f.amount > 1e-6),
+    reused,
+    cycles: [...cycles],
+  };
+}
+
+type Edges = Map<string, { item: string; n: number; cut: boolean }[]>;
+
+/** One pass of demand down the chosen recipes, taking from `pool` (by-products) first. */
+function push(cat: Catalog, costs: Costs, settings: Settings, targets: Flow[], steady: boolean, order: string[], edges: Edges, pool: Map<string, number>) {
   const demand = new Map<string, number>();
   for (const t of targets) demand.set(t.item, (demand.get(t.item) ?? 0) + t.amount);
   const raw = new Map<string, number>();
   const left = new Map<string, number>();
+  const given = new Map<string, number>();
+  const used = new Map<string, number>();
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
   const steps: Step[] = [];
   for (const item of order) {
-    const need = demand.get(item) ?? 0;
-    if (need <= 0) continue;
+    let need = demand.get(item) ?? 0;
+    if (need <= 1e-9) continue;
+    const take = Math.min(need, pool.get(item) ?? 0);
+    if (take > 0) {
+      add(used, item, take);
+      need -= take;
+      if (need <= 1e-9) continue;
+    }
     const r = chosenRecipe(cat, costs, settings, item);
     if (!r) {
       add(raw, item, need);
@@ -406,7 +457,7 @@ export function plan(cat: Catalog, costs: Costs, settings: Settings, targets: Fl
     const runs = approx || steady ? need / out.n : Math.ceil(need / out.n - 1e-9);
     const made = runs * out.n;
     if (made - need > 1e-9) add(left, item, made - need);
-    for (const o of r.out) if (o.i !== item) add(left, o.i, runs * o.n);
+    for (const o of r.out) if (o.i !== item) (add(left, o.i, runs * o.n), add(given, o.i, runs * o.n));
     const inputs: Step["inputs"] = [];
     for (const e of edges.get(item)!) {
       const amount = runs * e.n;
@@ -417,16 +468,7 @@ export function plan(cat: Catalog, costs: Costs, settings: Settings, targets: Fl
     const outputs = [{ item, amount: made }, ...r.out.filter((o) => o.i !== item).map((o) => ({ item: o.i, amount: runs * o.n }))];
     steps.push({ item, recipe: r, runs, made, needed: need, inputs, outputs, approx });
   }
-
-  const sorted = (m: Map<string, number>) =>
-    [...m].map(([item, amount]) => ({ item, amount })).sort((a, b) => b.amount - a.amount || a.item.localeCompare(b.item));
-  return {
-    targets,
-    raw: sorted(raw),
-    steps: steps.reverse(),
-    leftovers: sorted(left).filter((f) => f.amount > 1e-6),
-    cycles: [...cycles],
-  };
+  return { raw, left, steps, given, used };
 }
 
 export interface TreeNode {

@@ -136,6 +136,27 @@ describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
     expect(shafts(both)[0].needed).toBeGreaterThan(shafts(one)[0].needed);
   });
 
+  it("a merged line branches from by-products: flint from washing gravel feeds the flint output", () => {
+    const p = plan(cat, costs, s, [{ item: "minecraft:iron_nugget", amount: 72 }, { item: "minecraft:flint", amount: 4 }]);
+    // 576 washes give 144 flint anyway: no step of its own, no extra cobblestone
+    expect(p.steps.map((x) => x.item)).toEqual(["minecraft:gravel", "minecraft:iron_nugget"]);
+    expect(p.raw).toEqual([{ item: "minecraft:cobblestone", amount: 576 }]);
+    expect(p.reused).toEqual([{ item: "minecraft:flint", amount: 4, from: ["minecraft:iron_nugget"] }]);
+    expect(p.leftovers.find((f) => f.item === "minecraft:flint")!.amount).toBeCloseTo(140);
+  });
+
+  it("never uses more by-products than the steps give", () => {
+    for (const steady of [false, true]) {
+      const p = plan(cat, costs, s, [{ item: "create:precision_mechanism", amount: 4 }, { item: "create:andesite_casing", amount: 16 }, { item: "minecraft:quartz", amount: 32 }], steady);
+      for (const r of p.reused) {
+        const given = p.steps.flatMap((x) => x.outputs.slice(1)).filter((o) => o.item === r.item).reduce((a, o) => a + o.amount, 0);
+        expect(r.amount).toBeLessThanOrEqual(given + 1e-6);
+      }
+      expect(p.leftovers.every((f) => f.amount > 0)).toBe(true);
+      expect(p.reused.length).toBeGreaterThan(0); // gold nuggets from washing soul sand, for the precision mechanism
+    }
+  });
+
   it("every craftable item has a finite plan", () => {
     for (const item of cat.craftable) {
       const p = plan(cat, costs, s, [{ item: item, amount: 1 }]);

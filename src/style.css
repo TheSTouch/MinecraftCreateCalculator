@@ -1205,6 +1205,11 @@ td.strong {
   font-weight: 600;
 }
 
+.flows td.from {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 td.act {
   width: 1%;
   white-space: nowrap;

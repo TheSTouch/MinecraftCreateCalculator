@@ -240,16 +240,23 @@ function layout(world: HTMLElement, svg: SVGSVGElement, lines: LinePlan[], sel: 
     const nodes = new Map<string, HTMLElement>();
     const edges: Edge[] = [];
     const producers = new Set(p.steps.map((s) => s.item));
+    // By-products another step uses: an arrow from each step that gives them as well.
+    const givers = new Map(p.reused.map((r) => [r.item, r.from]));
+    const fromGivers = (item: string, to: string) => {
+      for (const g of givers.get(item) ?? []) if (`step:${g}` !== to) edges.push({ from: `step:${g}`, to, item });
+    };
     for (const s of p.steps) {
       nodes.set(`step:${s.item}`, stepBox(s, sel, onSelect));
       for (const i of s.inputs) {
         edges.push({ from: producers.has(i.item) && !i.cut ? `step:${i.item}` : `raw:${i.item}`, to: `step:${s.item}`, item: i.item });
+        if (!i.cut) fromGivers(i.item, `step:${s.item}`);
       }
     }
     for (const r of p.raw) nodes.set(`raw:${r.item}`, rawBox(r.item, r.amount, sel, onSelect));
     for (const t of p.targets) {
       nodes.set(`out:${t.item}`, outBox(t.item, t.amount, sel, onSelect));
       edges.push({ from: producers.has(t.item) ? `step:${t.item}` : `raw:${t.item}`, to: `out:${t.item}`, item: t.item });
+      fromGivers(t.item, `out:${t.item}`);
     }
 
     for (const [id, el] of nodes) {

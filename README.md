@@ -23,8 +23,13 @@ marked. Pick one, change which item fills an "any planks" slot, or say "I
 have it: raw": the whole plan recalculates.
 
 Add several outputs and the diagram grows. Each output goes on its own
-**line**, or merge it into another line so they share machines (one shaft
-saw feeding both the cogwheels and the precision mechanisms).
+**line**, or merge it into another line (or **Merge all**) so they share
+machines: a step two outputs need runs once for both (one shaft saw feeding
+both the cogwheels and the precision mechanisms), and wherever a step already
+gives an item as a by-product, the line branches from it before making any
+more (flint from the fan washing gravel for iron nuggets, gold nuggets from
+the fan washing soul sand for quartz). The Lists tab says which by-products
+were put to use, and from which step.
 
 Plan a one-off **Total**, or switch to **Per hour** for a steady production
 line: give each output a rate (several outputs, merged or on their own

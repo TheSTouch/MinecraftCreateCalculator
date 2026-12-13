@@ -62,6 +62,33 @@ function leftoversCard(p: Plan) {
   );
 }
 
+function reusedCard(p: Plan) {
+  if (!p.reused.length) return null;
+  return h(
+    "section",
+    { class: "card" },
+    h("h2", null, "By-products put to use"),
+    h("p", { class: "hint" }, "Taken from what another step gives anyway, before making any more of them."),
+    h(
+      "table",
+      { class: "flows" },
+      h(
+        "tbody",
+        null,
+        p.reused.map((f) =>
+          h(
+            "tr",
+            null,
+            h("td", { class: "num" }, qty(f.item, f.amount)),
+            h("td", null, itemLabel(f.item)),
+            h("td", { class: "from" }, "from ", f.from.map((x) => ctx.cat.name(x)).join(", ")),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 interface MachineRow {
   machine: Machine;
   ops: number;
@@ -214,7 +241,7 @@ export function details(lines: LinePlan[]): HTMLElement {
         l.plan.cycles.length
           ? h("p", { class: "warn card" }, "Your recipe choices loop (", l.plan.cycles.map((c) => ctx.cat.name(c)).join(", "), " end up made from themselves); those are counted as raw.")
           : null,
-        h("div", { class: "grid" }, h("div", { class: "col" }, rawCard(l.plan), leftoversCard(l.plan)), h("div", { class: "col" }, machinesCard(l.plan))),
+        h("div", { class: "grid" }, h("div", { class: "col" }, rawCard(l.plan), reusedCard(l.plan), leftoversCard(l.plan)), h("div", { class: "col" }, machinesCard(l.plan))),
         stepsCard(l.plan),
       ),
     ),
