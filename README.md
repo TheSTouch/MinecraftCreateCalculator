@@ -23,26 +23,37 @@ can be shared as a link.
 
 ## Data
 
-Minecraft **1.21.1** and Create **6.0.10** (NeoForge), taken from the games
-themselves, not typed in by hand:
+Two game versions, switched at the top of the page (and in links, `#v=1.20.1`):
+
+| Game | Create | Loader |
+|---|---|---|
+| Minecraft 1.21.1 | 6.0.10 | NeoForge |
+| Minecraft 1.20.1 | 6.0.8 | Forge |
+
+All of it is taken from the games themselves, not typed in by hand:
 
 | Source | What |
 |---|---|
 | Minecraft client jar (Mojang's version manifest) | vanilla recipes, item tags, English names |
-| Create at tag `mc1.21.1-6.0.10`, `src/generated` | Create recipes, tags, English names |
+| Create at its release tag, `src/generated` | Create recipes, tags, English names |
 | Create's `RuntimeDataGenerator` (re-implemented) | saw log stripping, logs to planks, planks to stairs/slabs/…, concrete washing: recipes Create only adds at game start |
-| NeoForge `1.21.1`, `data/c/tags` | the common `c:` tags Create's recipes use |
+| NeoForge `1.21.1` `c:` tags / Forge `1.20.1` `forge:` tags | the common tags Create's recipes use |
 
 Recipes that need another mod (Create ships compat recipes for ~40 mods) are
 left out, as are special crafting recipes (dyeing, map cloning…).
 
-`public/data/recipes.json` is generated and committed. To rebuild it, or move
-to another version, edit the versions at the top of
-[`scripts/build-data.mjs`](scripts/build-data.mjs) and run:
+`public/data/<version>.json` is generated and committed. To rebuild, or add
+a version, edit the profiles at the top of
+[`scripts/build-data.mjs`](scripts/build-data.mjs) (and
+[`src/versions.ts`](src/versions.ts)) and run:
 
 ```bash
-npm run data      # downloads into .cache/ once, then writes public/data/recipes.json
+npm run data              # every version; downloads into .cache/ once
+npm run data -- 1.20.1    # just one
 ```
+
+Settings (what is raw, recipe choices) are kept per version, since recipe ids
+and tag names differ between them.
 
 ## How it chooses
 

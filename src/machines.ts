@@ -125,6 +125,7 @@ export function ticksPerOperation(r: Recipe, rpm: number): number | null {
       return Math.ceil((r.t || 50) / clamp(speed / 24, 1, 128));
 
     // MechanicalMixerBlockEntity: 40 ticks of stirring + max(log2(512/speed) * ceil(t/100*15) + 1, 1)
+    // (6.0.8 for 1.20.1 clamps that to 512, which no recipe reaches above 1 RPM: same numbers)
     case "create:mixing": {
       const recipeSpeed = r.t ? r.t / 100 : 1;
       const log2 = Math.floor(Math.log2(Math.max(1, Math.floor(512 / speed))));

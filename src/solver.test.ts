@@ -50,8 +50,8 @@ describe("plan on a tiny game", () => {
   });
 });
 
-describe("plan on the real data", () => {
-  const data = JSON.parse(readFileSync(new URL("../public/data/recipes.json", import.meta.url), "utf8")) as GameData;
+describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
+  const data = JSON.parse(readFileSync(new URL(`../public/data/${version}.json`, import.meta.url), "utf8")) as GameData;
   const cat = new Catalog(data);
   const s = settings({ base: DEFAULT_SETTINGS.base });
   const costs = new Costs(cat, s);

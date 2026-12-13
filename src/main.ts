@@ -2,23 +2,29 @@ import "./style.css";
 import { assemblySteps, Machine, machineFor, ticksPerOperation, typeLabel, TYPE_LABEL } from "./machines";
 import { Catalog, chosenItem, chosenRecipe, Costs, DEFAULT_SETTINGS, plan, Plan, tree, TreeNode } from "./solver";
 import { GameData, Ingredient, ingredientKey, isFluid, Recipe, Settings } from "./types";
+import { DEFAULT_VERSION, isVersion, VERSIONS } from "./versions";
 
 // ---------------------------------------------------------------- state
 
-const SETTINGS_KEY = "mcc.settings.v1";
+// Settings are kept per game version: recipe ids and tag names differ between them.
+const settingsKey = (v: string) => `mcc.settings.${v}`;
+const LEGACY_SETTINGS_KEY = "mcc.settings.v1"; // before versions: always 1.21.1
+const VERSION_KEY = "mcc.version";
 const THEME_KEY = "mcc.theme";
 
+let version = DEFAULT_VERSION;
 let cat: Catalog;
 let costs: Costs;
-let settings: Settings = loadSettings();
+let settings: Settings;
 let target = "";
 let quantity = 1;
 /** minutes you want the whole order done in; 0 = no deadline */
 let budget = 0;
 
-function loadSettings(): Settings {
+function loadSettings(v: string): Settings {
   try {
-    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "null");
+    const raw = localStorage.getItem(settingsKey(v)) ?? (v === "1.21.1" ? localStorage.getItem(LEGACY_SETTINGS_KEY) : null);
+    const saved = JSON.parse(raw ?? "null");
     if (saved && Array.isArray(saved.base)) return { ...DEFAULT_SETTINGS, ...saved };
   } catch {
     /* fall through */
@@ -27,7 +33,7 @@ function loadSettings(): Settings {
 }
 
 function saveSettings() {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  localStorage.setItem(settingsKey(version), JSON.stringify(settings));
 }
 
 /** Change settings; `recost` when what is raw or allowed changed. */
@@ -38,8 +44,18 @@ function update(change: (s: Settings) => void, recost = false) {
   render();
 }
 
+const hashParams = () => new URLSearchParams(location.hash.slice(1));
+
+/** The version the link asks for, else the last one used, else the newest. */
+function wantedVersion(): string {
+  const fromHash = hashParams().get("v");
+  if (isVersion(fromHash)) return fromHash;
+  const saved = localStorage.getItem(VERSION_KEY);
+  return isVersion(saved) ? saved : DEFAULT_VERSION;
+}
+
 function readHash() {
-  const p = new URLSearchParams(location.hash.slice(1));
+  const p = hashParams();
   const item = p.get("item");
   if (item && cat.data.items[item]) target = item;
   const n = Number(p.get("n"));
@@ -50,6 +66,7 @@ function readHash() {
 
 function writeHash() {
   const p = new URLSearchParams();
+  p.set("v", version);
   if (target) p.set("item", target);
   p.set("n", String(quantity));
   if (budget) p.set("min", String(budget));
@@ -227,6 +244,19 @@ function controls() {
   return h(
     "section",
     { class: "controls card" },
+    h(
+      "label",
+      null,
+      h("span", null, "Game version"),
+      h(
+        "select",
+        {
+          id: "version",
+          onchange: (e: Event) => void switchVersion((e.target as HTMLSelectElement).value),
+        },
+        VERSIONS.map((v) => h("option", { value: v.id, selected: v.id === version }, v.label)),
+      ),
+    ),
     h(
       "label",
       { class: "grow" },
@@ -687,17 +717,44 @@ function render() {
   app.replaceChildren(h("main", null, parts));
 }
 
-async function start() {
-  const res = await fetch(`${import.meta.env.BASE_URL}data/recipes.json`);
-  const data = (await res.json()) as GameData;
+const loaded = new Map<string, Promise<GameData>>();
+
+function loadData(v: string): Promise<GameData> {
+  if (!loaded.has(v)) {
+    const p = fetch(`${import.meta.env.BASE_URL}data/${v}.json`).then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json() as Promise<GameData>;
+    });
+    p.catch(() => loaded.delete(v));
+    loaded.set(v, p);
+  }
+  return loaded.get(v)!;
+}
+
+/** Load a game version; keep the current item and amount when it exists there. */
+async function switchVersion(v: string, fromLink = false) {
+  if (!isVersion(v)) return;
+  const data = await loadData(v);
+  version = v;
+  localStorage.setItem(VERSION_KEY, v);
   cat = new Catalog(data);
+  settings = loadSettings(v);
   costs = new Costs(cat, settings);
-  readHash();
-  window.addEventListener("hashchange", () => {
-    readHash();
-    render();
-  });
+  if (fromLink) readHash();
+  if (target && !cat.producers.has(target)) target = "";
   render();
+}
+
+async function start() {
+  await switchVersion(wantedVersion(), true);
+  window.addEventListener("hashchange", async () => {
+    const v = wantedVersion();
+    if (v !== version) await switchVersion(v, true);
+    else {
+      readHash();
+      render();
+    }
+  });
 }
 
 start().catch((e) => {
