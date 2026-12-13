@@ -68,6 +68,35 @@ export const TYPE_LABEL: Record<string, string> = {
 
 export const typeLabel = (type: string) => TYPE_LABEL[type] ?? type;
 
+/** The item whose picture stands for the machine. */
+const MACHINE_ICON: Record<string, string> = {
+  crafting_shaped: "minecraft:crafting_table",
+  crafting_shapeless: "minecraft:crafting_table",
+  stonecutting: "minecraft:stonecutter",
+  smelting: "minecraft:furnace",
+  blasting: "minecraft:blast_furnace",
+  smoking: "minecraft:smoker",
+  campfire_cooking: "minecraft:campfire",
+  smithing_transform: "minecraft:smithing_table",
+  "create:crushing": "create:crushing_wheel",
+  "create:milling": "create:millstone",
+  "create:pressing": "create:mechanical_press",
+  "create:compacting": "create:mechanical_press",
+  "create:mixing": "create:mechanical_mixer",
+  "create:cutting": "create:mechanical_saw",
+  "create:deploying": "create:deployer",
+  "create:item_application": "create:deployer",
+  "create:sandpaper_polishing": "create:deployer",
+  "create:filling": "create:spout",
+  "create:emptying": "create:item_drain",
+  "create:splashing": "create:encased_fan",
+  "create:haunting": "create:encased_fan",
+  "create:mechanical_crafting": "create:mechanical_crafter",
+  "create:sequenced_assembly": "create:deployer",
+};
+
+export const machineIcon = (type: string) => MACHINE_ICON[type] ?? "minecraft:crafting_table";
+
 export function machineFor(r: Recipe): Machine {
   const m = MACHINES[r.type] ?? { name: typeLabel(r.type) };
   const notes: string[] = [];

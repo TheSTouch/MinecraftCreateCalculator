@@ -217,14 +217,17 @@ export interface Step {
   /** how many of `item` that makes (>= needed when output comes in batches) */
   made: number;
   needed: number;
-  inputs: Flow[];
+  /** `cut`: this input closes a loop in the chosen recipes, so it is counted as raw */
+  inputs: (Flow & { cut?: boolean })[];
+  /** everything the runs give: the item first, then by-products */
+  outputs: Flow[];
   /** true when the output is a chance roll, so runs is an average */
   approx: boolean;
 }
 
 export interface Plan {
-  target: string;
-  quantity: number;
+  /** what was asked for */
+  targets: Flow[];
   raw: Flow[];
   /** raw from cheapest-first to the target last */
   steps: Step[];
@@ -256,7 +259,8 @@ export function outputOf(r: Recipe, item: string) {
   return r.out.find((o) => o.i === item)!;
 }
 
-export function plan(cat: Catalog, costs: Costs, settings: Settings, target: string, quantity: number): Plan {
+/** Plan several outputs together: they share every intermediate step. */
+export function plan(cat: Catalog, costs: Costs, settings: Settings, targets: Flow[]): Plan {
   // 1. Walk the chosen recipes from the target down, in depth-first post-order,
   //    so every item comes after everything that consumes it once reversed.
   const order: string[] = [];
@@ -284,11 +288,12 @@ export function plan(cat: Catalog, costs: Costs, settings: Settings, target: str
     state.set(item, "done");
     order.push(item);
   };
-  visit(target);
+  for (const t of targets) if (!state.has(t.item)) visit(t.item);
   order.reverse();
 
   // 2. Push the demand down in that order.
-  const demand = new Map<string, number>([[target, quantity]]);
+  const demand = new Map<string, number>();
+  for (const t of targets) demand.set(t.item, (demand.get(t.item) ?? 0) + t.amount);
   const raw = new Map<string, number>();
   const left = new Map<string, number>();
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
@@ -307,21 +312,21 @@ export function plan(cat: Catalog, costs: Costs, settings: Settings, target: str
     const made = runs * out.n;
     if (made - need > 1e-9) add(left, item, made - need);
     for (const o of r.out) if (o.i !== item) add(left, o.i, runs * o.n);
-    const inputs: Flow[] = [];
+    const inputs: Step["inputs"] = [];
     for (const e of edges.get(item)!) {
       const amount = runs * e.n;
-      inputs.push({ item: e.item, amount });
+      inputs.push(e.cut ? { item: e.item, amount, cut: true } : { item: e.item, amount });
       if (e.cut) add(raw, e.item, amount);
       else add(demand, e.item, amount);
     }
-    steps.push({ item, recipe: r, runs, made, needed: need, inputs, approx });
+    const outputs = [{ item, amount: made }, ...r.out.filter((o) => o.i !== item).map((o) => ({ item: o.i, amount: runs * o.n }))];
+    steps.push({ item, recipe: r, runs, made, needed: need, inputs, outputs, approx });
   }
 
   const sorted = (m: Map<string, number>) =>
     [...m].map(([item, amount]) => ({ item, amount })).sort((a, b) => b.amount - a.amount || a.item.localeCompare(b.item));
   return {
-    target,
-    quantity,
+    targets,
     raw: sorted(raw),
     steps: steps.reverse(),
     leftovers: sorted(left).filter((f) => f.amount > 1e-6),

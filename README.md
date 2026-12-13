@@ -1,23 +1,43 @@
 # Minecraft Create Calculator
 
-Plan a build before you start it. Pick any item that Minecraft or the
-[Create](https://github.com/Creators-of-Create/Create) mod can make, say how
-many you want, and get:
+Plan a build before you start it. Find any item that Minecraft or the
+[Create](https://github.com/Creators-of-Create/Create) mod can make in the
+item browser (pictures, names, search), and get a **diagram** of everything it
+takes:
 
-- **Raw materials**: what it all comes down to, counted from the things you
-  already generate or have in bulk (cobblestone, logs, raw ores, water…).
-- **Steps, in order**: every intermediate item, how many times each recipe
-  runs, and what goes in. Whole batches are respected: 5 sticks take 2 crafts.
-- **Machines**: which Create machines the plan needs, how many operations each
-  does, how long that takes at your shaft speed, and, with a deadline set, how
-  many of each machine you need to finish in time.
-- **Recipe tree** and **left-overs** (batch overflow and by-products).
+- your **raw materials** on the left (what you generate or have in bulk:
+  cobblestone, logs, raw ores, water…),
+- every **machine step** as a box, with its inputs and outputs and how many
+  times it runs, whole batches respected (5 sticks take 2 crafts),
+- **arrows** carrying each item from the step that makes it to the step that
+  uses it, and your **outputs** on the right.
 
-Everything is adjustable: change how any item is made (crafting, the saw, the
-mixer…), which item fills a "any planks" slot, what counts as raw, and which
-methods you have (no Blaze Burner yet? turn heated mixing off). Settings stay
-in your browser; the address bar holds the current item and amount, so a plan
-can be shared as a link.
+Click anything in the diagram to change it: how an item is made (crafting,
+the saw, the mixer…, every recipe shown with pictures), which item fills an
+"any planks" slot, or "I have it: raw". The whole plan recalculates.
+
+Add several outputs and the diagram grows. Each output goes on its own
+**line**, or merge it into another line so they share machines (one shaft
+saw feeding both the cogwheels and the precision mechanisms).
+
+Set a time ("done within 5 min") and every box says how many of that machine
+you need, from Create's own machine timings at your shaft speed. A **Lists**
+tab gives the same plan as tables: raw totals, machines, steps, left-overs.
+
+Settings stay in your browser; the address bar holds the whole plan, so a
+plan can be shared as a link.
+
+### Item pictures
+
+Minecraft's and Create's art is theirs, so it is not in this repository or on
+the site. **Show item pictures** has the visitor's own browser download the
+game jar from Mojang and the Create jar from Modrinth (about 45 MB, once),
+keeps only the textures and models in IndexedDB, and draws every icon from
+the game's own model files: flat sprites for items, isometric 3D for blocks
+and machines, OBJ meshes too (crushing wheels, water wheels, the blaze
+burner). You can also pick the jars from your own game instead. About 97 % of
+craftable items get a picture; the rest (chests, beds, banners, shields,
+shulker boxes) are drawn by special code in the game and show their initials.
 
 **Use it:** https://thestouch.github.io/MinecraftCreateCalculator/
 
@@ -74,7 +94,7 @@ See [`src/machines.ts`](src/machines.ts).
 ```bash
 npm install
 npm run dev       # http://localhost:5173
-npm test          # solver and timing tests, against the real data too
+npm test          # solver and timing tests, against the real data of both versions
 npm run build     # static site in dist/
 ```
 

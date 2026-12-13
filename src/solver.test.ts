@@ -24,7 +24,7 @@ describe("plan on a tiny game", () => {
 
   it("rounds up to whole crafts", () => {
     const s = settings();
-    const p = plan(cat, new Costs(cat, s), s, "t:stick", 5);
+    const p = plan(cat, new Costs(cat, s), s, [{ item: "t:stick", amount: 5 }]);
     // 5 sticks = 2 crafts = 4 planks = 1 log
     expect(p.raw).toEqual([{ item: "t:log", amount: 1 }]);
     expect(p.steps.map((x) => [x.item, x.runs])).toEqual([["t:plank", 1], ["t:stick", 2]]);
@@ -33,19 +33,19 @@ describe("plan on a tiny game", () => {
 
   it("does not take the block-and-back loop", () => {
     const s = settings();
-    const p = plan(cat, new Costs(cat, s), s, "t:ingot", 9);
+    const p = plan(cat, new Costs(cat, s), s, [{ item: "t:ingot", amount: 9 }]);
     expect(p.raw).toEqual([{ item: "t:ore", amount: 9 }]);
   });
 
   it("stops at items marked raw", () => {
     const s = settings({ base: ["t:plank"] });
-    const p = plan(cat, new Costs(cat, s), s, "t:stick", 4);
+    const p = plan(cat, new Costs(cat, s), s, [{ item: "t:stick", amount: 4 }]);
     expect(p.raw).toEqual([{ item: "t:plank", amount: 2 }]);
   });
 
   it("cuts a loop the user forced", () => {
     const s = settings({ recipe: { "t:ingot": "unblock" } });
-    const p = plan(cat, new Costs(cat, s), s, "t:block", 1);
+    const p = plan(cat, new Costs(cat, s), s, [{ item: "t:block", amount: 1 }]);
     expect(p.cycles).toContain("t:block");
   });
 });
@@ -57,7 +57,7 @@ describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
   const costs = new Costs(cat, s);
 
   it("makes shafts from andesite alloy, alloy from andesite and iron", () => {
-    const p = plan(cat, costs, s, "create:shaft", 64);
+    const p = plan(cat, costs, s, [{ item: "create:shaft", amount: 64 }]);
     const raw = Object.fromEntries(p.raw.map((f) => [f.item, f.amount]));
     // The saw is cheapest: 1 alloy -> 6 shafts, so 64 shafts = 11 cuts = 11 alloy.
     const cut = p.steps.find((x) => x.item === "create:shaft")!;
@@ -69,16 +69,24 @@ describe.each(["1.21.1", "1.20.1"])("plan on the real %s data", (version) => {
   });
 
   it("plans precision mechanisms through sequenced assembly", () => {
-    const p = plan(cat, costs, s, "create:precision_mechanism", 10);
+    const p = plan(cat, costs, s, [{ item: "create:precision_mechanism", amount: 10 }]);
     const step = p.steps.find((x) => x.item === "create:precision_mechanism")!;
     expect(step.recipe.type).toBe("create:sequenced_assembly");
     expect(step.runs).toBeCloseTo(12.5); // 80 % come out right
     expect(p.raw.length).toBeGreaterThan(2);
   });
 
+  it("merges outputs that share steps", () => {
+    const one = plan(cat, costs, s, [{ item: "create:cogwheel", amount: 8 }]);
+    const both = plan(cat, costs, s, [{ item: "create:cogwheel", amount: 8 }, { item: "create:large_cogwheel", amount: 8 }]);
+    const shafts = (p: typeof one) => p.steps.filter((x) => x.item === "create:shaft");
+    expect(shafts(both)).toHaveLength(1); // one shaft line feeds both
+    expect(shafts(both)[0].needed).toBeGreaterThan(shafts(one)[0].needed);
+  });
+
   it("every craftable item has a finite plan", () => {
     for (const item of cat.craftable) {
-      const p = plan(cat, costs, s, item, 1);
+      const p = plan(cat, costs, s, [{ item: item, amount: 1 }]);
       for (const f of p.raw) expect(Number.isFinite(f.amount), `${item} -> ${f.item}`).toBe(true);
     }
   });
